@@ -3,23 +3,105 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/models.dart';
+import '../sync/sync_collection.dart';
+import '../sync/synced_store.dart';
+import 'cloud_sync_repository.dart';
 
-/// Favorites persisted as a JSON list (newest first).
+/// Favorites, stored in the same document shape as the native apps
+/// (`favoriteToFirestore` on iOS) so all clients can read each other's.
 class FavoritesRepository {
-  FavoritesRepository(this._prefs);
-  final SharedPreferences _prefs;
-  static const _key = 'favorites';
-
-  List<MovieItem> load() {
-    final raw = _prefs.getString(_key);
-    if (raw == null) return [];
-    try {
-      return (jsonDecode(raw) as List).map((e) => MovieItem.fromJson(e)).toList();
-    } catch (_) {
-      return [];
-    }
+  FavoritesRepository(SharedPreferences prefs, this._cloud) : store = SyncedStore(prefs, 'favorites') {
+    _migrateLegacy(prefs);
   }
 
-  Future<void> save(List<MovieItem> items) =>
-      _prefs.setString(_key, jsonEncode(items.map((e) => e.toJson()).toList()));
+  final CloudSyncRepository _cloud;
+  final SyncedStore store;
+
+  /// Newest first.
+  List<MovieItem> load() {
+    final records = store.records.values.toList()..sort((a, b) => b.date.compareTo(a.date));
+    return records.map(_toItem).toList();
+  }
+
+  bool contains(String link) => store.contains(link);
+
+  Future<void> add(MovieDetails d) async {
+    // Re-adding must stamp a fresh date so it beats an older deletion.
+    final record = SyncedRecord(d.link, DateTime.now(), documentFor(d));
+    await store.put(record);
+    _cloud.upsert(SyncCollection.favorites, record);
+  }
+
+  Future<void> remove(String link) async {
+    final at = DateTime.now();
+    await store.delete(link, at);
+    _cloud.softDelete(SyncCollection.favorites, link, at);
+  }
+
+  /// iOS `MoviesDetailsDataModel` fields (minus `addedAt`, which is the record
+  /// date). Plain-text cast/genre/… are the joined tag names, as on iOS.
+  static Map<String, Object?> documentFor(MovieDetails d) {
+    String names(List<TagRef> t) => t.map((e) => e.name).join(', ');
+    return {
+      'name': d.name,
+      'thumbnail': d.thumbnail,
+      'linkToWatch': d.link,
+      'watchMovieLinkWithEpisodeId': d.link,
+      'type': d.type == MediaType.movie ? 'Movie' : 'TV Show',
+      'description': d.description,
+      'quality': d.quality,
+      'cast': names(d.casts),
+      'genre': names(d.genres),
+      'duration': d.duration,
+      'country': names(d.countries),
+      'imdb': d.imdb,
+      'release': d.release,
+      'production': names(d.productions),
+      if (d.seasons.isNotEmpty)
+        'seasonsList': [
+          for (final s in d.seasons)
+            {
+              'seasonId': s.id,
+              'seasonNumber': s.title,
+              'episodes': [
+                for (final e in s.episodes) {'episodeNumber': e.number, 'episodeName': e.name, 'link': e.link},
+              ],
+            },
+        ],
+    };
+  }
+
+  static MovieItem _toItem(SyncedRecord r) {
+    final d = r.data;
+    final release = (d['release'] as String?) ?? '';
+    return MovieItem(
+      name: (d['name'] as String?) ?? '',
+      thumbnail: (d['thumbnail'] as String?) ?? '',
+      link: r.key,
+      type: d['type'] == 'TV Show' || r.key.contains('/series/') ? MediaType.tvShow : MediaType.movie,
+      quality: (d['quality'] as String?) ?? '',
+      info: release.length >= 4 ? release.substring(0, 4) : release,
+    );
+  }
+
+  /// Earlier builds stored a plain JSON list of cards under `favorites`.
+  void _migrateLegacy(SharedPreferences prefs) {
+    final raw = prefs.getString('favorites');
+    if (raw == null) return;
+    try {
+      final now = DateTime.now();
+      for (final e in jsonDecode(raw) as List) {
+        final m = MovieItem.fromJson(Map<String, dynamic>.from(e as Map));
+        if (store.contains(m.link)) continue;
+        store.put(SyncedRecord(m.link, now, {
+          'name': m.name,
+          'thumbnail': m.thumbnail,
+          'type': m.type == MediaType.movie ? 'Movie' : 'TV Show',
+          'quality': m.quality,
+          'release': m.info,
+        }));
+      }
+    } catch (_) {}
+    prefs.remove('favorites');
+  }
 }

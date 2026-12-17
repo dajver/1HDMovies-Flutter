@@ -19,8 +19,11 @@ details layout.
 - Playback: server list, automatic fallback to the next server, subtitles,
   previous / next episode, auto-advance, resume where you stopped
 
-Not ported (iOS-only for now): Firebase sync / Google sign-in, Continue Watching,
-show-level Watched screen, notifications, Ukrainian dubs, subtitle styling, PiP.
+- Google and Apple sign-in + cloud sync of favorites, watched episodes and
+  resume points — shared with the native iOS / Android apps (see below)
+
+Not ported (iOS-only for now): Continue Watching, show-level Watched screen,
+notifications, Ukrainian dubs, subtitle styling, PiP.
 
 ## Architecture (MVVM + repositories, Riverpod)
 
@@ -65,6 +68,34 @@ then played with **media_kit** (libmpv), using the embed page as `Referer` /
 attempt gets a new WebView (keyed by `detectorKey`) in incognito mode, so a
 previous episode's session can't leak into the next one. The view model also
 handles resume position, the 5-minute watched mark and auto-next.
+
+## Firebase (shared with the native apps)
+
+Same Firebase project as the native apps: **`hd-movies-df708`**. The Flutter
+app is registered there as its own apps (Android `com.dajver.one_hd_movies`,
+iOS/macOS `com.dajver.oneHdMovies`, plus a web app used by Windows), so it
+installs next to the native apps while reading/writing the same
+`users/{uid}/…` data. Config: `lib/firebase_options.dart`,
+`android/app/google-services.json`, `{ios,macos}/Runner/GoogleService-Info.plist`
+(regenerate with `flutterfire configure --project=hd-movies-df708`).
+
+- **Sync rules** (`data/repositories/cloud_sync_repository.dart`) are a port of
+  iOS `FirebaseSyncService` and must stay identical: soft deletes
+  (`deleted` + `updatedAt`), last-writer-wins per key, per-record ordered
+  writes. Synced: `favorites`, `watchedEpisodes`, `playbackProgress`.
+  Not touched: `watched`, `episodeSnapshots`, `showNotifications`.
+- **Android Google sign-in** needs each signing key's SHA-1 on the Firebase
+  Android app (debug key added). Add the release key's before shipping:
+  `firebase apps:android:sha:create <app-id> <sha1>`.
+- **Sign in with Apple** (iOS / macOS, native): the app is signed with the
+  native app's team `Z37TUFT63S`, and Apple user ids are per team — so the
+  same Apple ID is the same Firebase user as on the native iOS app. Keep that
+  team. Android / Windows would need Apple's web flow (Services ID + key in
+  Firebase → Authentication → Apple), not configured.
+- **macOS** signs with team `Z37TUFT63S` (keychain sharing is required by
+  Firebase Auth / Google Sign-In).
+- **Windows**: Firebase works; Google sign-in needs a browser OAuth flow
+  (not implemented yet), so sync is unavailable there for now.
 
 ## Tests
 ```bash

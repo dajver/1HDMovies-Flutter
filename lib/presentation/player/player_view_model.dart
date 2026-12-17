@@ -20,7 +20,16 @@ class PlayerArgs {
   final List<Episode> episodes;
   final int episodeIndex;
 
-  const PlayerArgs({required this.title, required this.watchUrl, this.episodes = const [], this.episodeIndex = 0});
+  /// Poster for the synced resume point (movies only, like iOS).
+  final String thumbnail;
+
+  const PlayerArgs({
+    required this.title,
+    required this.watchUrl,
+    this.episodes = const [],
+    this.episodeIndex = 0,
+    this.thumbnail = '',
+  });
 
   @override
   bool operator ==(Object other) =>
@@ -317,14 +326,24 @@ class PlayerViewModel extends Notifier<PlayerState> {
     );
   }
 
-  void _saveProgress() {
+  /// Movies carry display metadata so other devices can show them in Continue
+  /// Watching; episodes get theirs from the favorited show (same as iOS).
+  void _saveProgress({bool force = false}) {
     final p = _player;
     if (p == null || p.state.duration <= Duration.zero) return;
-    _progress.save(_lastLink, p.state.position, p.state.duration);
+    _progress.save(
+      _lastLink,
+      p.state.position,
+      p.state.duration,
+      title: isShow ? '' : args.title,
+      thumbnail: isShow ? '' : args.thumbnail,
+      contentType: isShow ? '' : 'Movie',
+      force: force,
+    );
   }
 
   Future<void> _releasePlayer() async {
-    _saveProgress();
+    _saveProgress(force: true);
     _progressTimer?.cancel();
     _progressTimer = null;
     final subs = List.of(_subs);

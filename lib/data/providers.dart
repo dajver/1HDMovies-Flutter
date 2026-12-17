@@ -1,8 +1,11 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'network/html_client.dart';
+import 'repositories/auth_repository.dart';
 import 'repositories/catalog_repository.dart';
+import 'repositories/cloud_sync_repository.dart';
 import 'repositories/favorites_repository.dart';
 import 'repositories/progress_repository.dart';
 import 'repositories/search_history_repository.dart';
@@ -24,12 +27,28 @@ final htmlClientProvider = Provider<HtmlClient>((ref) {
   return client;
 });
 
+// Site (remote)
 final catalogRepositoryProvider = Provider((ref) => CatalogRepository(ref.watch(htmlClientProvider)));
 final titleRepositoryProvider = Provider((ref) => TitleRepository(ref.watch(htmlClientProvider)));
 final streamRepositoryProvider = Provider((ref) => StreamRepository(ref.watch(htmlClientProvider)));
 
-final favoritesRepositoryProvider = Provider((ref) => FavoritesRepository(ref.watch(sharedPreferencesProvider)));
-final watchedRepositoryProvider = Provider((ref) => WatchedRepository(ref.watch(sharedPreferencesProvider)));
-final progressRepositoryProvider = Provider((ref) => ProgressRepository(ref.watch(sharedPreferencesProvider)));
+// Account + cloud sync (Firebase project shared with the native apps)
+final authRepositoryProvider = Provider((ref) => AuthRepository());
+final authStateProvider = StreamProvider<User?>((ref) => ref.watch(authRepositoryProvider).authStateChanges());
+final cloudSyncRepositoryProvider = Provider((ref) {
+  final auth = ref.watch(authRepositoryProvider);
+  return CloudSyncRepository(uid: () => auth.uid);
+});
+
+// User library (local, synced)
+final favoritesRepositoryProvider = Provider(
+  (ref) => FavoritesRepository(ref.watch(sharedPreferencesProvider), ref.watch(cloudSyncRepositoryProvider)),
+);
+final watchedRepositoryProvider = Provider(
+  (ref) => WatchedRepository(ref.watch(sharedPreferencesProvider), ref.watch(cloudSyncRepositoryProvider)),
+);
+final progressRepositoryProvider = Provider(
+  (ref) => ProgressRepository(ref.watch(sharedPreferencesProvider), ref.watch(cloudSyncRepositoryProvider)),
+);
 final searchHistoryRepositoryProvider =
     Provider((ref) => SearchHistoryRepository(ref.watch(sharedPreferencesProvider)));

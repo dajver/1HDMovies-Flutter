@@ -12,12 +12,18 @@ class FavoritesNotifier extends Notifier<List<MovieItem>> {
 
   bool contains(String link) => state.any((m) => m.link == link);
 
-  Future<void> toggle(MovieItem item) async {
-    state = contains(item.link)
-        ? state.where((m) => m.link != item.link).toList()
-        : [item, ...state];
-    await ref.read(favoritesRepositoryProvider).save(state);
+  Future<void> toggle(MovieDetails details) async {
+    final repo = ref.read(favoritesRepositoryProvider);
+    if (repo.contains(details.link)) {
+      await repo.remove(details.link);
+    } else {
+      await repo.add(details);
+    }
+    state = repo.load();
   }
+
+  /// Re-read after a sync changed the store underneath.
+  void reload() => state = ref.read(favoritesRepositoryProvider).load();
 }
 
 final favoritesProvider = NotifierProvider<FavoritesNotifier, List<MovieItem>>(FavoritesNotifier.new);
@@ -34,8 +40,10 @@ class WatchedNotifier extends Notifier<Set<String>> {
   Future<void> markWatched(String link) async {
     if (state.contains(link)) return;
     state = {...state, link};
-    await ref.read(watchedRepositoryProvider).save(state);
+    await ref.read(watchedRepositoryProvider).markWatched(link);
   }
+
+  void reload() => state = ref.read(watchedRepositoryProvider).load();
 }
 
 final watchedProvider = NotifierProvider<WatchedNotifier, Set<String>>(WatchedNotifier.new);

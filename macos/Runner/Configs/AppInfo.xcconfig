@@ -12,3 +12,8 @@ PRODUCT_BUNDLE_IDENTIFIER = com.dajver.oneHdMovies
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.dajver. All rights reserved.
+
+// Same team as the native 1HDMovies app (keychain sharing for Firebase Auth / Google Sign-In).
+DEVELOPMENT_TEAM = Z37TUFT63S
+CODE_SIGN_IDENTITY = Apple Development
+CODE_SIGN_STYLE = Automatic

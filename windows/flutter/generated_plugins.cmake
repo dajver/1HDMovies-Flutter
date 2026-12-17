@@ -3,6 +3,9 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  firebase_core
+  cloud_firestore
+  firebase_auth
   flutter_inappwebview_windows
   media_kit_libs_windows_video
   url_launcher_windows

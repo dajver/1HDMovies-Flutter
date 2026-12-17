@@ -6,6 +6,25 @@ import 'package:one_hd_movies/presentation/details/details_view_model.dart';
 
 import 'fakes.dart';
 
+MovieDetails details(String id) => MovieDetails(
+      name: 'Title $id',
+      thumbnail: '',
+      link: 'https://1hd.one/movie/$id/',
+      type: MediaType.movie,
+      description: '',
+      quality: 'HD',
+      duration: '',
+      imdb: '',
+      release: '2026-01-01',
+      genres: const [TagRef('Drama', '/genre/drama')],
+      casts: const [],
+      countries: const [],
+      productions: const [],
+      years: const [],
+      seasons: const [],
+      related: const [],
+    );
+
 Season season(int n, int episodes) => Season(
       id: 's$n',
       title: 'Season $n',
@@ -15,17 +34,17 @@ Season season(int n, int episodes) => Season(
     );
 
 void main() {
-  test('favorites toggle updates state and persists', () async {
+  test('favorites toggle updates state, persists, and leaves a tombstone on removal', () async {
     final c = await makeContainer();
     final fav = c.read(favoritesProvider.notifier);
-    await fav.toggle(movie('a'));
-    expect(c.read(isFavoriteProvider(movie('a').link)), isTrue);
+    final d = details('a');
+    await fav.toggle(d);
+    expect(c.read(isFavoriteProvider(d.link)), isTrue);
+    expect(c.read(favoritesProvider).single.name, 'Title a');
 
-    // A fresh read of the repository sees the saved list.
-    expect(c.read(favoritesRepositoryProvider).load().single.name, 'Title a');
-
-    await fav.toggle(movie('a'));
+    await fav.toggle(d);
     expect(c.read(favoritesProvider), isEmpty);
+    expect(c.read(favoritesRepositoryProvider).store.tombstones.keys, [d.link]);
   });
 
   group('landing season (iOS currentWatchingSeason)', () {

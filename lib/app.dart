@@ -1,14 +1,44 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/providers.dart';
 import 'presentation/common/ios_style.dart';
+import 'presentation/common/sync_controller.dart';
 import 'presentation/dashboard/dashboard_screen.dart';
 
-class OneHdApp extends StatelessWidget {
+class OneHdApp extends ConsumerStatefulWidget {
   const OneHdApp({super.key});
 
   @override
+  ConsumerState<OneHdApp> createState() => _OneHdAppState();
+}
+
+class _OneHdAppState extends ConsumerState<OneHdApp> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Back in the foreground: pick up what other devices did meanwhile.
+    _lifecycle = AppLifecycleListener(onResume: () => ref.read(syncControllerProvider.notifier).syncIfStale());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // Sync whenever a user appears: at launch (restored session) or on sign-in.
+    ref.listen(authStateProvider, (prev, next) {
+      final before = prev?.value?.uid;
+      final now = next.value?.uid;
+      if (now != null && now != before) ref.read(syncControllerProvider.notifier).syncNow();
+    });
+
     return MaterialApp(
       title: '1HD Movies',
       debugShowCheckedModeBanner: false,

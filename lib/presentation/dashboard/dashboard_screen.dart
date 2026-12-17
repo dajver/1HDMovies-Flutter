@@ -29,6 +29,7 @@ class DashboardScreen extends ConsumerWidget {
           tooltip: 'Favorites',
           onTap: () => AppRoutes.favorites(context),
         ),
+        BarIcon(icon: CupertinoIcons.person_crop_circle, tooltip: 'Settings', onTap: () => AppRoutes.account(context)),
       ]),
       body: s.isOffline
           ? ErrorRetry(message: 'Could not reach the site.', onRetry: vm.refresh)
@@ -44,7 +45,7 @@ class DashboardScreen extends ConsumerWidget {
                   else
                     FeaturedCarousel(
                       items: s.featured,
-                      onTap: (f) => AppRoutes.watch(context, title: f.name, url: f.link),
+                      onTap: (f) => AppRoutes.watch(context, title: f.name, url: f.link, thumbnail: f.backdrop),
                     ),
                   MovieRow(title: 'New Releases', movies: s.newReleases),
                   if (s.homeLoading && s.top.isEmpty)

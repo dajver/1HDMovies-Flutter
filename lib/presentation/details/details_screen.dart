@@ -255,7 +255,7 @@ class _DetailsBody extends ConsumerWidget {
         text: 'Watch Now',
         color: Ios.red,
         expanded: expanded,
-        onTap: () => AppRoutes.watch(context, title: d.name, url: d.link),
+        onTap: () => AppRoutes.watch(context, title: d.name, url: d.link, thumbnail: d.thumbnail),
       );
 
   Widget _trailerButton({required bool expanded}) => _bigButton(

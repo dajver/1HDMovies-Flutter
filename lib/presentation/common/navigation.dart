@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/catalog.dart';
 import '../../domain/models.dart';
+import '../account/account_screen.dart';
 import '../details/details_screen.dart';
 import '../favorites/favorites_screen.dart';
 import '../listing/listing_screen.dart';
@@ -22,8 +23,10 @@ abstract final class AppRoutes {
 
   static void favorites(BuildContext context) => pushIos(context, const FavoritesScreen());
 
-  static void watch(BuildContext context, {required String title, required String url}) =>
-      pushIos(context, PlayerScreen(args: PlayerArgs(title: title, watchUrl: url)));
+  static void account(BuildContext context) => pushIos(context, const AccountScreen());
+
+  static void watch(BuildContext context, {required String title, required String url, String thumbnail = ''}) =>
+      pushIos(context, PlayerScreen(args: PlayerArgs(title: title, watchUrl: url, thumbnail: thumbnail)));
 
   static void watchEpisode(BuildContext context, {required String title, required List<Episode> episodes, required int index}) =>
       pushIos(context, PlayerScreen(args: PlayerArgs(title: title, watchUrl: episodes[index].link, episodes: episodes, episodeIndex: index)));

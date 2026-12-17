@@ -42,7 +42,7 @@ class DetailsViewModel extends Notifier<DetailsState> {
 
   Future<void> toggleFavorite() async {
     final d = state.details;
-    if (d != null) await ref.read(favoritesProvider.notifier).toggle(d.toItem());
+    if (d != null) await ref.read(favoritesProvider.notifier).toggle(d);
   }
 
   /// The site has no trailers — a YouTube search for "`title` `year` trailer".
