@@ -1,13 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../models/models.dart';
-import '../screens/details_screen.dart';
-import '../screens/listing_screen.dart';
-import '../ui/ios_style.dart';
-
-void openDetails(BuildContext context, String link) => pushIos(context, DetailsScreen(url: link));
-
-void openListing(BuildContext context, ListingSource source) => pushIos(context, ListingScreen(source: source));
+import '../../domain/models.dart';
+import 'ios_style.dart';
+import 'navigation.dart';
 
 /// SwiftUI `AsyncImage`: spinner while loading, gray box on failure.
 class NetImage extends StatelessWidget {
@@ -55,7 +50,7 @@ class _MovieCardState extends State<MovieCard> {
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap ?? () => openDetails(context, m.link),
+        onTap: widget.onTap ?? () => AppRoutes.details(context, m.link),
         child: SizedBox(
           width: widget.width,
           child: Column(
@@ -185,7 +180,7 @@ class PosterGrid extends StatelessWidget {
                     ? null
                     : () {
                         onOpen!(movies[i]);
-                        openDetails(context, movies[i].link);
+                        AppRoutes.details(context, movies[i].link);
                       },
               ),
               childCount: movies.length,

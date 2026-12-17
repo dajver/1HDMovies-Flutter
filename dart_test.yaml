@@ -1,0 +1,4 @@
+tags:
+  live:
+    # Network tests against the real site; run explicitly.
+    skip: "Hits the live site. Run with: flutter test --run-skipped -t live"

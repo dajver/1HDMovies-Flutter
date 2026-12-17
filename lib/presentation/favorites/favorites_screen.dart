@@ -1,23 +1,22 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/storage.dart';
-import '../ui/ios_style.dart';
-import '../widgets/movie_widgets.dart';
+import '../common/ios_style.dart';
+import '../common/library_notifiers.dart';
+import '../common/movie_widgets.dart';
 
-class FavoritesScreen extends StatelessWidget {
+/// `FavoriteView`. Rebuilds whenever [favoritesProvider] changes.
+class FavoritesScreen extends ConsumerWidget {
   const FavoritesScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items = ref.watch(favoritesProvider);
     return Scaffold(
       appBar: iosNavBar(context, title: 'Favorites'),
-      body: ListenableBuilder(
-        listenable: FavoritesStore.instance,
-        builder: (context, _) {
-          final items = FavoritesStore.instance.items;
-          if (items.isEmpty) {
-            return Center(
+      body: items.isEmpty
+          ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -26,11 +25,8 @@ class FavoritesScreen extends StatelessWidget {
                   Text('No favorites yet', style: Ios.body.copyWith(color: Ios.gray)),
                 ],
               ),
-            );
-          }
-          return PosterGrid(movies: items);
-        },
-      ),
+            )
+          : PosterGrid(movies: items),
     );
   }
 }

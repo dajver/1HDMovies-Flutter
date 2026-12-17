@@ -59,8 +59,16 @@ class FeaturedItem {
 /// A clickable listing reference (genre, actor, country, production, year).
 class TagRef {
   final String name;
+
+  /// Absolute URL, or a site-relative path (resolved against the live domain).
   final String url;
   const TagRef(this.name, this.url);
+
+  @override
+  bool operator ==(Object other) => other is TagRef && other.name == name && other.url == url;
+
+  @override
+  int get hashCode => Object.hash(name, url);
 }
 
 class Episode {
@@ -131,6 +139,12 @@ class ServerOption {
   final String name;
   final String embedUrl;
   const ServerOption(this.name, this.embedUrl);
+
+  @override
+  bool operator ==(Object other) => other is ServerOption && other.embedUrl == embedUrl;
+
+  @override
+  int get hashCode => embedUrl.hashCode;
 }
 
 class SubtitleInfo {
@@ -138,11 +152,17 @@ class SubtitleInfo {
   final String label;
   final String language;
   const SubtitleInfo(this.url, this.label, this.language);
+
+  @override
+  bool operator ==(Object other) => other is SubtitleInfo && other.url == url;
+
+  @override
+  int get hashCode => url.hashCode;
 }
 
-/// A paginated catalogue page source (movies, TV shows, genre, actor, …).
-class ListingSource {
-  final String title;
-  final String Function(int page) urlForPage;
-  const ListingSource(this.title, this.urlForPage);
+/// What the home page offers: carousel slides + titled rows.
+class HomeContent {
+  final List<FeaturedItem> featured;
+  final List<(String, List<MovieItem>)> sections;
+  const HomeContent({required this.featured, required this.sections});
 }
