@@ -67,6 +67,36 @@ void showIosActions(BuildContext context, {String? title, required List<IosActio
   );
 }
 
+/// SwiftUI `Menu` / `.menu` Picker: a dropdown anchored under [anchor] with a
+/// checkmark on the selected entry. Returns the picked value, or null.
+Future<T?> showIosPicker<T>(
+  BuildContext anchor, {
+  required List<(T, String)> options,
+  required T? selected,
+}) {
+  final box = anchor.findRenderObject()! as RenderBox;
+  final overlay = Overlay.of(anchor).context.findRenderObject()! as RenderBox;
+  final origin = box.localToGlobal(Offset(0, box.size.height + 4), ancestor: overlay);
+  return showMenu<T>(
+    context: anchor,
+    color: Ios.glass,
+    constraints: const BoxConstraints(maxHeight: 420, minWidth: 180),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    position: RelativeRect.fromLTRB(origin.dx, origin.dy, overlay.size.width - origin.dx, 0),
+    items: [
+      for (final (value, label) in options)
+        PopupMenuItem<T>(
+          value: value,
+          height: 40,
+          child: Row(children: [
+            Expanded(child: Text(label, style: Ios.body)),
+            if (value == selected) const Icon(CupertinoIcons.checkmark, size: 16, color: Colors.white),
+          ]),
+        ),
+    ],
+  );
+}
+
 /// SwiftUI `ProgressView()`.
 class Spinner extends StatelessWidget {
   final double radius;

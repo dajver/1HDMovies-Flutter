@@ -88,35 +88,14 @@ class _FilterChip extends StatelessWidget {
   });
 
   Future<void> _open(BuildContext context) async {
-    final box = context.findRenderObject()! as RenderBox;
-    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final origin = box.localToGlobal(Offset(0, box.size.height + 4), ancestor: overlay);
-    final selected = selectedOverride ?? value;
-    const all = '\u0000all';
-    final picked = await showMenu<String>(
-      context: context,
-      color: Ios.glass,
-      constraints: const BoxConstraints(maxHeight: 420, minWidth: 180),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      position: RelativeRect.fromLTRB(origin.dx, origin.dy, overlay.size.width - origin.dx, 0),
-      items: [
-        if (includeAll) _item(all, 'All', selected.isEmpty),
-        for (final o in options) _item(o, o, o == selected),
-      ],
+    // '' stands for "All" (clears the filter).
+    final picked = await showIosPicker<String>(
+      context,
+      options: [if (includeAll) ('', 'All'), for (final o in options) (o, o)],
+      selected: selectedOverride ?? value,
     );
-    if (picked != null) onSelected(picked == all ? '' : picked);
+    if (picked != null) onSelected(picked);
   }
-
-  PopupMenuItem<String> _item(String value, String label, bool checked) => PopupMenuItem(
-        value: value,
-        height: 40,
-        child: Row(
-          children: [
-            Expanded(child: Text(label, style: Ios.body)),
-            if (checked) const Icon(CupertinoIcons.checkmark, size: 16, color: Colors.white),
-          ],
-        ),
-      );
 
   @override
   Widget build(BuildContext context) {

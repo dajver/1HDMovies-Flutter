@@ -11,6 +11,7 @@ import '../../data/providers.dart';
 import '../../data/repositories/progress_repository.dart';
 import '../../data/repositories/watched_repository.dart';
 import '../../domain/models.dart';
+import '../../domain/subtitle_style.dart';
 import '../common/library_notifiers.dart';
 
 /// What to play: a movie (no episodes) or one episode of a list.
@@ -119,6 +120,9 @@ class PlayerViewModel extends Notifier<PlayerState> {
   // Captured in build(): `ref` can't be used from onDispose, which saves progress.
   late ProgressRepository _progress;
 
+  /// Read once when the player opens (like iOS); edits apply to the next one.
+  late SubtitleStyle subtitleStyle;
+
   // Playback resources.
   Player? _player;
   VideoController? _video;
@@ -142,6 +146,7 @@ class PlayerViewModel extends Notifier<PlayerState> {
   @override
   PlayerState build() {
     _progress = ref.read(progressRepositoryProvider);
+    subtitleStyle = ref.read(settingsRepositoryProvider).subtitleStyle();
     ref.onDispose(() {
       _cancelDetection();
       _releasePlayer();
@@ -310,6 +315,13 @@ class PlayerViewModel extends Notifier<PlayerState> {
       'Origin': '${refUri.scheme}://${refUri.host}',
       'User-Agent': Config.userAgent,
     }));
+
+    // "Show subtitles automatically": English if there is one, else the first track.
+    final tracks = state.subtitles;
+    if (subtitleStyle.enabledByDefault && tracks.isNotEmpty && _player == player) {
+      final english = tracks.where((t) => t.label.toLowerCase().contains('english') || t.language.toLowerCase().startsWith('en'));
+      await selectSubtitle(english.firstOrNull ?? tracks.first);
+    }
   }
 
   void goToEpisode(int index) {

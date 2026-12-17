@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
+import '../common/inset_list.dart';
 import '../common/ios_style.dart';
+import '../common/navigation.dart';
 import '../common/sync_controller.dart';
 import 'account_view_model.dart';
 
@@ -40,6 +42,16 @@ class AccountScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(16),
             children: [
               if (user == null) ..._signedOut(vm, s) else ..._signedIn(context, ref, user, vm),
+              const SizedBox(height: 16),
+              const IosSectionHeader('Player'),
+              IosGroup(children: [
+                IosRow(
+                  onTap: () => AppRoutes.subtitleSettings(context),
+                  leading: const Icon(CupertinoIcons.captions_bubble, color: Colors.white, size: 22),
+                  trailing: const Icon(CupertinoIcons.chevron_forward, color: Ios.gray, size: 16),
+                  child: const Text('Subtitles', style: Ios.body),
+                ),
+              ]),
             ],
           ),
         ),
@@ -48,8 +60,8 @@ class AccountScreen extends ConsumerWidget {
   }
 
   List<Widget> _signedOut(AccountViewModel vm, AccountState s) => [
-        const _Header('Account'),
-        _Group(children: [
+        const IosSectionHeader('Account'),
+        IosGroup(children: [
           if (vm.canSignInWithGoogle)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -82,15 +94,15 @@ class AccountScreen extends ConsumerWidget {
               child: Text('Sign-in on this platform is coming soon.', style: Ios.body.copyWith(color: Ios.gray)),
             ),
         ]),
-        const _Footer('Sign in to sync favorites, watched episodes and resume points with your other devices.'),
+        const IosSectionFooter('Sign in to sync favorites, watched episodes and resume points with your other devices.'),
       ];
 
   List<Widget> _signedIn(BuildContext context, WidgetRef ref, User user, AccountViewModel vm) {
     final sync = ref.watch(syncControllerProvider);
     return [
-      const _Header('Account'),
-      _Group(children: [
-        _Row(
+      const IosSectionHeader('Account'),
+      IosGroup(children: [
+        IosRow(
           leading: const Icon(CupertinoIcons.person_crop_circle_fill, color: Ios.blue, size: 40),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,7 +113,7 @@ class AccountScreen extends ConsumerWidget {
             ],
           ),
         ),
-        _Row(
+        IosRow(
           onTap: sync.isSyncing ? null : ref.read(syncControllerProvider.notifier).syncNow,
           leading: const Icon(CupertinoIcons.arrow_2_circlepath, color: Colors.white, size: 22),
           trailing: sync.isSyncing
@@ -111,13 +123,13 @@ class AccountScreen extends ConsumerWidget {
                   : Text(_relative(sync.lastSync!), style: Ios.caption.copyWith(color: Colors.white54)),
           child: const Text('Sync Now', style: Ios.body),
         ),
-        _Row(
+        IosRow(
           onTap: () => _confirmSignOut(context, vm),
           leading: const Icon(CupertinoIcons.square_arrow_right, color: Ios.red, size: 22),
           child: Text('Sign Out', style: Ios.body.copyWith(color: Ios.red)),
         ),
       ]),
-      if (sync.error != null) _Footer(sync.error!),
+      if (sync.error != null) IosSectionFooter(sync.error!),
     ];
   }
 
@@ -150,71 +162,6 @@ class AccountScreen extends ConsumerWidget {
     if (d.inDays == 1) return 'yesterday';
     return '${d.inDays} days ago';
   }
-}
-
-// ---------------------------------------------------------- inset grouped list
-
-class _Header extends StatelessWidget {
-  final String text;
-  const _Header(this.text);
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-        child: Text(text.toUpperCase(), style: Ios.caption.copyWith(color: Ios.gray, fontSize: 13)),
-      );
-}
-
-class _Footer extends StatelessWidget {
-  final String text;
-  const _Footer(this.text);
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
-        child: Text(text, style: Ios.caption.copyWith(color: Ios.gray, fontSize: 13)),
-      );
-}
-
-class _Group extends StatelessWidget {
-  final List<Widget> children;
-  const _Group({required this.children});
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: Material(
-          color: Ios.grayA(0.15),
-          child: Column(children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) Divider(height: 0.5, thickness: 0.5, indent: 16, color: Ios.grayA(0.3)),
-              children[i],
-            ],
-          ]),
-        ),
-      );
-}
-
-class _Row extends StatelessWidget {
-  final Widget leading;
-  final Widget child;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-  const _Row({required this.leading, required this.child, this.trailing, this.onTap});
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-          child: Row(children: [
-            leading,
-            const SizedBox(width: 12),
-            Expanded(child: child),
-            ?trailing,
-          ]),
-        ),
-      );
 }
 
 /// White rounded button (the iOS app's Google button / `.white` Apple style).

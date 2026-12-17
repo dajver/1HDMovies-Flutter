@@ -10,6 +10,7 @@ import '../listing/listing_screen.dart';
 import '../player/player_screen.dart';
 import '../player/player_view_model.dart';
 import '../search/search_screen.dart';
+import '../settings/subtitle_settings_screen.dart';
 import 'ios_style.dart';
 
 /// All navigation goes through here (like the iOS app's `Route` enum).
@@ -25,6 +26,8 @@ abstract final class AppRoutes {
   static void favorites(BuildContext context) => pushIos(context, const FavoritesScreen());
 
   static void watched(BuildContext context) => pushIos(context, const WatchedScreen());
+
+  static void subtitleSettings(BuildContext context) => pushIos(context, const SubtitleSettingsScreen());
 
   static void account(BuildContext context) => pushIos(context, const AccountScreen());
 

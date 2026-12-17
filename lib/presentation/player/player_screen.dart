@@ -9,6 +9,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../core/site_domain.dart';
 import '../common/ios_style.dart';
+import '../common/subtitle_text.dart';
 import 'player_view_model.dart';
 import 'stream_detector_js.dart';
 
@@ -132,7 +133,16 @@ class _VideoView extends StatelessWidget {
       child: MaterialDesktopVideoControlsTheme(
         normal: desktop,
         fullscreen: desktop,
-        child: Video(controller: video, controls: AdaptiveVideoControls),
+        child: Video(
+          controller: video,
+          controls: AdaptiveVideoControls,
+          // Sizes are screen points, like iOS (media_kit would scale by video area).
+          subtitleViewConfiguration: SubtitleViewConfiguration(
+            style: subtitleTextStyle(vm.subtitleStyle),
+            textScaler: TextScaler.noScaling,
+            padding: EdgeInsets.fromLTRB(16, 0, 16, vm.subtitleStyle.bottomOffset),
+          ),
+        ),
       ),
     );
   }

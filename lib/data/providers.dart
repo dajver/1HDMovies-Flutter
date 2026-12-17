@@ -9,6 +9,7 @@ import 'repositories/cloud_sync_repository.dart';
 import 'repositories/favorites_repository.dart';
 import 'repositories/progress_repository.dart';
 import 'repositories/search_history_repository.dart';
+import 'repositories/settings_repository.dart';
 import 'repositories/stream_repository.dart';
 import 'repositories/title_repository.dart';
 import 'repositories/watched_repository.dart';
@@ -61,5 +62,6 @@ final progressChangesProvider = StreamProvider<int>((ref) {
   var revision = 0;
   return ref.watch(progressRepositoryProvider).store.changes.map((_) => ++revision);
 });
+final settingsRepositoryProvider = Provider((ref) => SettingsRepository(ref.watch(sharedPreferencesProvider)));
 final searchHistoryRepositoryProvider =
     Provider((ref) => SearchHistoryRepository(ref.watch(sharedPreferencesProvider)));
