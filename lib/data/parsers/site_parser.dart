@@ -4,8 +4,8 @@ import 'package:html/parser.dart' as html_parser;
 import '../../core/site_domain.dart';
 import '../../domain/models.dart';
 
-/// Pure HTML → model functions. No I/O, so they're tested offline against the
-/// saved pages in `test/fixtures/`.
+/// Pure HTML → model functions. No I/O, so they are tested offline against
+/// small hand-written markup in test/data/site_parser_test.dart.
 ///
 /// Selectors mirror the iOS app's repositories. When something renders blank,
 /// fetch the live page with curl (Config.userAgent) and re-check them here.

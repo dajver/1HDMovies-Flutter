@@ -71,8 +71,9 @@ handles resume position, the 5-minute watched mark and auto-next.
 flutter test                                 # offline: parsers + view models
 flutter test --run-skipped -t live           # against the live site
 ```
-- `test/data/site_parser_test.dart` — parsers vs. saved pages in `test/fixtures/`
-  (refresh them with curl when the site's markup changes)
+- `test/data/site_parser_test.dart` — parsers vs. minimal hand-written markup
+  mirroring the site's structure (compare with the live page via curl when
+  the site's markup changes)
 - `test/presentation/*` — view models with fake repositories
 
 ## Run / build
