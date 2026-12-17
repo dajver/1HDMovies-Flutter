@@ -30,6 +30,10 @@ class Ios {
   static double cardHeight(BuildContext c) => isRegular(c) ? 260 : 200;
   static double gridCardHeight(BuildContext c) => isRegular(c) ? 220 : 160;
   static int gridColumns(BuildContext c) => isRegular(c) ? 6 : 3;
+
+  /// Room under a poster for the 4pt gap + two caption lines + one caption2
+  /// line, scaled with the user's text size (Dynamic Type / font scale).
+  static double cardTextHeight(BuildContext c) => MediaQuery.textScalerOf(c).scale(56) + 4;
 }
 
 /// One entry of an iOS context menu / action sheet.

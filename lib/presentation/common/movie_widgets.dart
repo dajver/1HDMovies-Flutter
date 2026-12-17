@@ -135,7 +135,7 @@ class MovieRow extends StatelessWidget {
         SectionHeader(title: title, onSeeAll: onSeeAll),
         const SizedBox(height: 8),
         SizedBox(
-          height: h + 52,
+          height: h + Ios.cardTextHeight(context),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -170,7 +170,7 @@ class PosterGrid extends StatelessWidget {
               crossAxisCount: Ios.gridColumns(context),
               crossAxisSpacing: 12,
               mainAxisSpacing: 16,
-              mainAxisExtent: h + 52,
+              mainAxisExtent: h + Ios.cardTextHeight(context),
             ),
             delegate: SliverChildBuilderDelegate(
               (context, i) => MovieCard(

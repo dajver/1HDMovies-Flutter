@@ -23,7 +23,7 @@ class ContinueWatchingRow extends ConsumerWidget {
         const SectionHeader(title: 'Continue Watching'),
         const SizedBox(height: 8),
         SizedBox(
-          height: h + 52,
+          height: h + Ios.cardTextHeight(context),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
