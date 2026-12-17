@@ -10,6 +10,7 @@ import '../../core/site_domain.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/progress_repository.dart';
 import '../../data/repositories/watched_repository.dart';
+import '../../domain/dub.dart';
 import '../../domain/models.dart';
 import '../../domain/subtitle_style.dart';
 import '../common/library_notifiers.dart';
@@ -58,6 +59,18 @@ class PlayerState {
   final List<SubtitleInfo> subtitles;
   final SubtitleInfo? activeSubtitle;
 
+  /// Ukrainian dubs found for this item (empty until the lookup finishes).
+  final List<DubSource> dubs;
+
+  /// The dub being played; null = original audio from the 1hd servers.
+  final DubSource? selectedDub;
+
+  /// The stream's own audio renditions, when it has more than one.
+  final List<AudioTrack> streamAudioTracks;
+  final String? activeStreamAudioId;
+
+  bool get hasAudioChoice => dubs.isNotEmpty || selectedDub != null || streamAudioTracks.length > 1;
+
   const PlayerState({
     this.phase = PlayerPhase.loadingServers,
     this.status = 'Loading…',
@@ -67,6 +80,10 @@ class PlayerState {
     this.detectorKey = 0,
     this.subtitles = const [],
     this.activeSubtitle,
+    this.dubs = const [],
+    this.selectedDub,
+    this.streamAudioTracks = const [],
+    this.activeStreamAudioId,
   });
 
   ServerOption? get server => servers.isEmpty ? null : servers[serverIndex];
@@ -80,6 +97,10 @@ class PlayerState {
     int? detectorKey,
     List<SubtitleInfo>? subtitles,
     SubtitleInfo? Function()? activeSubtitle,
+    List<DubSource>? dubs,
+    DubSource? Function()? selectedDub,
+    List<AudioTrack>? streamAudioTracks,
+    String? Function()? activeStreamAudioId,
   }) =>
       PlayerState(
         phase: phase ?? this.phase,
@@ -90,6 +111,10 @@ class PlayerState {
         detectorKey: detectorKey ?? this.detectorKey,
         subtitles: subtitles ?? this.subtitles,
         activeSubtitle: activeSubtitle != null ? activeSubtitle() : this.activeSubtitle,
+        dubs: dubs ?? this.dubs,
+        selectedDub: selectedDub != null ? selectedDub() : this.selectedDub,
+        streamAudioTracks: streamAudioTracks ?? this.streamAudioTracks,
+        activeStreamAudioId: activeStreamAudioId != null ? activeStreamAudioId() : this.activeStreamAudioId,
       );
 }
 
@@ -162,15 +187,41 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _cancelDetection();
     await _releasePlayer();
     _failedServers.clear();
-    state = state.copyWith(phase: PlayerPhase.loadingServers, status: 'Loading servers…', servers: const []);
+    state = state.copyWith(
+      phase: PlayerPhase.loadingServers,
+      status: 'Loading servers…',
+      servers: const [],
+      dubs: const [],
+      selectedDub: () => null,
+    );
     try {
-      final servers = await ref.read(streamRepositoryProvider).servers(link);
+      final page = await ref.read(streamRepositoryProvider).watchPage(link);
       if (!ref.mounted || link != contentLink) return;
-      if (servers.isEmpty) {
+      state = state.copyWith(servers: page.servers);
+
+      // Ukrainian dubs are looked up alongside; the Audio button appears when found.
+      final dubsFuture = page.info == null ? Future.value(const <DubSource>[]) : ref.read(dubRepositoryProvider).dubs(page.info!);
+      dubsFuture.then((dubs) {
+        if (ref.mounted && link == contentLink && dubs.isNotEmpty) state = state.copyWith(dubs: dubs);
+      });
+
+      // Picked a dub before → play it straight away when this item has one.
+      final preferred = ref.read(settingsRepositoryProvider).preferredDub;
+      if (preferred != null) {
+        state = state.copyWith(status: 'Looking for Ukrainian audio…');
+        final dubs = await dubsFuture.timeout(const Duration(seconds: 8), onTimeout: () => const []);
+        if (!ref.mounted || link != contentLink) return;
+        if (dubs.isNotEmpty) {
+          state = state.copyWith(dubs: dubs);
+          await _playDub(dubs.firstWhere((d) => d.name == preferred, orElse: () => dubs.first));
+          return;
+        }
+      }
+
+      if (page.servers.isEmpty) {
         state = state.copyWith(phase: PlayerPhase.failed, status: 'No streaming servers found for this title.');
         return;
       }
-      state = state.copyWith(servers: servers);
       _startServer(0);
     } catch (_) {
       if (ref.mounted && link == contentLink) {
@@ -181,11 +232,52 @@ class PlayerViewModel extends Notifier<PlayerState> {
 
   void retry() => _loadServers();
 
-  /// User picked a server: start over from it.
+  /// User picked a server: start over from it. Servers carry the original
+  /// audio, so this also means "Original".
   void selectServer(int index) {
+    ref.read(settingsRepositoryProvider).setPreferredDub(null);
+    state = state.copyWith(selectedDub: () => null);
     _failedServers.clear();
     _startServer(index);
   }
+
+  // ------------------------------------------------------------------- audio
+
+  /// Audio picker: a dub, or null for the original. Carries the position over
+  /// (different releases line up to within a few seconds).
+  Future<void> selectAudio(DubSource? dub) async {
+    final at = _player?.state.position;
+    await ref.read(settingsRepositoryProvider).setPreferredDub(dub?.name);
+    if (dub != null) return _playDub(dub, startAt: at);
+    state = state.copyWith(selectedDub: () => null);
+    _startAtOverride = at;
+    _failedServers.clear();
+    _startServer(state.serverIndex);
+  }
+
+  /// One of the stream's own audio renditions — switched in place.
+  Future<void> selectStreamAudio(AudioTrack track) async {
+    await _player?.setAudioTrack(track);
+    state = state.copyWith(activeStreamAudioId: () => track.id);
+    await ref.read(settingsRepositoryProvider).setPreferredStreamAudioLanguage(track.language);
+  }
+
+  Future<void> _playDub(DubSource dub, {Duration? startAt}) async {
+    _cancelDetection();
+    await _releasePlayer();
+    if (!ref.mounted) return;
+    state = state.copyWith(selectedDub: () => dub);
+    // The original's subtitles are timed to another release — none for dubs.
+    await _startPlayback(
+      dub.streamUrl,
+      {'Referer': dub.referer, 'Origin': 'https://uafix.net', 'User-Agent': Config.userAgent},
+      const [],
+      startAt: startAt,
+    );
+  }
+
+  /// Position to start at instead of the saved resume point (audio switch).
+  Duration? _startAtOverride;
 
   void _startServer(int index) {
     _cancelDetection();
@@ -197,6 +289,8 @@ class PlayerViewModel extends Notifier<PlayerState> {
       serverIndex: index,
       detectorKey: state.detectorKey + 1,
       phase: PlayerPhase.detecting,
+      // Servers carry the original audio (also the fallback when a dub fails).
+      selectedDub: () => null,
       status: 'Finding stream on ${state.servers[index].name}…',
       subtitles: const [],
       activeSubtitle: () => null,
@@ -266,13 +360,25 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _cancelDetection();
     final referer = _pageUrl ?? state.server!.embedUrl;
     debugPrint('[detector] playing ${_streams.first} referer=$referer subs=${_detectedSubs.length}');
-    _startPlayback(_streams.first, referer, _detectedSubs.values.toList());
+    final refUri = Uri.parse(referer);
+    final startAt = _startAtOverride;
+    _startAtOverride = null;
+    _startPlayback(
+      _streams.first,
+      {'Referer': referer, 'Origin': '${refUri.scheme}://${refUri.host}', 'User-Agent': Config.userAgent},
+      _detectedSubs.values.toList(),
+      startAt: startAt,
+    );
   }
 
   // ---------------------------------------------------------------- playback
 
-  Future<void> _startPlayback(String streamUrl, String referer, List<SubtitleInfo> subs) async {
-    final refUri = Uri.parse(referer);
+  Future<void> _startPlayback(
+    String streamUrl,
+    Map<String, String> headers,
+    List<SubtitleInfo> subs, {
+    Duration? startAt,
+  }) async {
     final player = Player();
     _player = player;
     _video = VideoController(player);
@@ -286,15 +392,28 @@ class PlayerViewModel extends Notifier<PlayerState> {
           SubtitleInfo(subs[i].url, subs[i].label.isNotEmpty ? subs[i].label : 'Track ${i + 1}', subs[i].language),
       ],
       activeSubtitle: () => null,
+      streamAudioTracks: const [],
+      activeStreamAudioId: () => null,
     );
 
-    final resumeAt = _progress.position(link);
+    final resumeAt = startAt ?? _progress.position(link);
     var resumed = false;
     _subs.addAll([
       player.stream.duration.listen((d) {
         if (resumed || d <= Duration.zero) return;
         resumed = true;
         if (resumeAt != null && resumeAt < d - const Duration(seconds: 30)) player.seek(resumeAt);
+      }),
+      // Several audio renditions in one stream → offer them in the Audio picker
+      // and re-apply the language picked last time.
+      player.stream.tracks.listen((tracks) {
+        final audio = tracks.audio.where((t) => t.id != 'auto' && t.id != 'no').toList();
+        if (audio.length < 2 || !ref.mounted || _player != player) return;
+        final first = state.streamAudioTracks.isEmpty;
+        state = state.copyWith(streamAudioTracks: audio, activeStreamAudioId: () => player.state.track.audio.id);
+        final lang = ref.read(settingsRepositoryProvider).preferredStreamAudioLanguage;
+        final match = audio.where((t) => t.language != null && t.language == lang).firstOrNull;
+        if (first && match != null) selectStreamAudio(match);
       }),
       // An error before anything played means the stream is unusable.
       player.stream.error.listen((e) {
@@ -310,11 +429,7 @@ class PlayerViewModel extends Notifier<PlayerState> {
     ]);
     _progressTimer = Timer.periodic(const Duration(seconds: 10), (_) => _saveProgress());
 
-    await player.open(Media(streamUrl, httpHeaders: {
-      'Referer': referer,
-      'Origin': '${refUri.scheme}://${refUri.host}',
-      'User-Agent': Config.userAgent,
-    }));
+    await player.open(Media(streamUrl, httpHeaders: headers));
 
     // "Show subtitles automatically": English if there is one, else the first track.
     final tracks = state.subtitles;

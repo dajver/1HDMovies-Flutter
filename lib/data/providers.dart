@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'network/html_client.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/catalog_repository.dart';
+import 'repositories/dub_repository.dart';
 import 'repositories/cloud_sync_repository.dart';
 import 'repositories/favorites_repository.dart';
 import 'repositories/notifications_repository.dart';
@@ -34,6 +35,7 @@ final htmlClientProvider = Provider<HtmlClient>((ref) {
 final catalogRepositoryProvider = Provider((ref) => CatalogRepository(ref.watch(htmlClientProvider)));
 final titleRepositoryProvider = Provider((ref) => TitleRepository(ref.watch(htmlClientProvider)));
 final streamRepositoryProvider = Provider((ref) => StreamRepository(ref.watch(htmlClientProvider)));
+final dubRepositoryProvider = Provider((ref) => DubRepository(ref.watch(htmlClientProvider)));
 
 // Account + cloud sync (Firebase project shared with the native apps)
 final authRepositoryProvider = Provider((ref) => AuthRepository());

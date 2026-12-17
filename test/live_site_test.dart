@@ -7,9 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:one_hd_movies/core/site_domain.dart';
 import 'package:one_hd_movies/data/network/html_client.dart';
 import 'package:one_hd_movies/data/repositories/catalog_repository.dart';
+import 'package:one_hd_movies/data/repositories/dub_repository.dart';
 import 'package:one_hd_movies/data/repositories/stream_repository.dart';
 import 'package:one_hd_movies/data/repositories/title_repository.dart';
 import 'package:one_hd_movies/domain/catalog.dart';
+import 'package:one_hd_movies/domain/dub.dart';
 import 'package:one_hd_movies/domain/filter.dart';
 import 'package:one_hd_movies/domain/models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +21,7 @@ void main() {
   final catalog = CatalogRepository(client);
   final titles = TitleRepository(client);
   final streams = StreamRepository(client);
+  final dubs = DubRepository(client);
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
@@ -46,6 +49,16 @@ void main() {
     expect(japan, isNotEmpty);
     expect(japan.first.link, isNot(all.first.link));
     expect(japan.every((m) => m.type == MediaType.movie), isTrue);
+  });
+
+  test('Ukrainian dub (UAFLIX): a movie and a series episode', () async {
+    final movie = await dubs.dubs(const WatchPageInfo(title: 'Inception', year: 2010));
+    expect(movie, isNotEmpty);
+    expect(movie.first.streamUrl, contains('.m3u8'));
+    final episode = await dubs.dubs(const WatchPageInfo(title: 'Breaking Bad', year: 2008, season: 1, episode: 1));
+    expect(episode, isNotEmpty);
+    expect(episode.first.name, startsWith('Українська'));
+    expect(await dubs.dubs(const WatchPageInfo(title: 'Zzqx Nonexistent Title', year: 2020)), isEmpty);
   });
 
   test('movie details + servers', () async {

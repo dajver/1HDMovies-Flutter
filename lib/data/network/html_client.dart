@@ -14,22 +14,23 @@ class HtmlClient {
 
   final http.Client _client;
 
-  Future<String> get(String url) async {
+  Future<String> get(String url, {String? referer, Duration timeout = const Duration(seconds: 20)}) async {
     try {
-      return await _fetch(SiteDomain.live(url));
+      return await _fetch(SiteDomain.live(url), referer, timeout);
     } catch (_) {
       if (!SiteDomain.isSiteUrl(url)) rethrow;
       if (!await SiteDomain.rediscover()) rethrow;
-      return _fetch(SiteDomain.live(url));
+      return _fetch(SiteDomain.live(url), referer, timeout);
     }
   }
 
-  Future<String> _fetch(String url) async {
+  Future<String> _fetch(String url, String? referer, Duration timeout) async {
     final res = await _client.get(Uri.parse(url), headers: {
       'User-Agent': Config.userAgent,
       'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
       'Accept-Language': 'en-US,en;q=0.5',
-    }).timeout(const Duration(seconds: 20));
+      'Referer': ?referer,
+    }).timeout(timeout);
     if (res.statusCode != 200) {
       throw http.ClientException('HTTP ${res.statusCode}', Uri.parse(url));
     }

@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:media_kit/media_kit.dart' show AudioTrack;
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../core/site_domain.dart';
+import '../../domain/dub.dart';
 import '../common/ios_style.dart';
 import '../common/subtitle_text.dart';
 import 'player_view_model.dart';
@@ -114,7 +116,8 @@ class _VideoView extends StatelessWidget {
               CheckedPopupMenuItem(value: i, checked: s.activeSubtitle == s.subtitles[i], child: Text(s.subtitles[i].label)),
           ],
         ),
-      if (s.servers.length > 1)
+      if (s.hasAudioChoice) _AudioMenu(state: s, vm: vm),
+      if (s.servers.length > 1 && s.selectedDub == null)
         PopupMenuButton<int>(
           tooltip: 'Server',
           icon: const Icon(Icons.dns_outlined, color: Colors.white),
@@ -278,4 +281,50 @@ class _StreamDetector extends StatelessWidget {
       onCreateWindow: (c, action) async => false,
     );
   }
+}
+
+/// Audio picker (iOS "Audio" button): the original audio — or the stream's own
+/// renditions when it has several — then the Ukrainian dubs.
+class _AudioMenu extends StatelessWidget {
+  final PlayerState state;
+  final PlayerViewModel vm;
+  const _AudioMenu({required this.state, required this.vm});
+
+  static const _original = 'original';
+
+  static String _trackLabel(AudioTrack t, int i) =>
+      [t.title, t.language].whereType<String>().where((x) => x.isNotEmpty).join(' · ').ifEmpty('Track ${i + 1}');
+
+  @override
+  Widget build(BuildContext context) {
+    final s = state;
+    final onOriginal = s.selectedDub == null;
+    final ownTracks = onOriginal && s.streamAudioTracks.length > 1;
+    return PopupMenuButton<Object>(
+      tooltip: 'Audio',
+      icon: const Icon(Icons.record_voice_over_outlined, color: Colors.white),
+      onSelected: (v) => switch (v) {
+        AudioTrack t => vm.selectStreamAudio(t),
+        DubSource d => vm.selectAudio(d),
+        _ => vm.selectAudio(null),
+      },
+      itemBuilder: (_) => [
+        if (ownTracks)
+          for (var i = 0; i < s.streamAudioTracks.length; i++)
+            CheckedPopupMenuItem<Object>(
+              value: s.streamAudioTracks[i],
+              checked: s.streamAudioTracks[i].id == s.activeStreamAudioId,
+              child: Text(_trackLabel(s.streamAudioTracks[i], i)),
+            )
+        else
+          CheckedPopupMenuItem<Object>(value: _original, checked: onOriginal, child: const Text('Original')),
+        for (final d in s.dubs)
+          CheckedPopupMenuItem<Object>(value: d, checked: d == s.selectedDub, child: Text(d.name)),
+      ],
+    );
+  }
+}
+
+extension on String {
+  String ifEmpty(String fallback) => isEmpty ? fallback : this;
 }
