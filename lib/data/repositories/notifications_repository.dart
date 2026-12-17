@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/models.dart';
@@ -73,6 +74,41 @@ class NotificationsRepository {
     }
     await _save();
     _cloud.markNotificationsRead(unread);
+  }
+
+  /// Re-keys snapshots / notifications after a site-domain move (newer copy
+  /// already under the live host wins). Returns whether anything changed.
+  Future<bool> rekey(String Function(String) rewrite) async {
+    var changed = false;
+    for (final old in _snapshots.keys.toList()) {
+      final s = _snapshots[old]!;
+      final key = rewrite(old);
+      final known = s.knownEpisodeLinks.map(rewrite).toList();
+      if (key == old && listEquals(known, s.knownEpisodeLinks)) continue;
+      changed = true;
+      _snapshots.remove(old);
+      if (key != old && _snapshots.containsKey(key)) continue;
+      _snapshots[key] = EpisodeSnapshot(key, known, s.lastCheckedAt);
+    }
+    for (final old in _notifications.keys.toList()) {
+      final key = rewrite(old);
+      if (key == old) continue;
+      changed = true;
+      final n = _notifications.remove(old)!;
+      if (_notifications.containsKey(key)) continue;
+      _notifications[key] = ShowNotification(
+        showLink: key,
+        showName: n.showName,
+        showThumbnail: n.showThumbnail,
+        newEpisodeCount: n.newEpisodeCount,
+        latestEpisodeNumber: n.latestEpisodeNumber,
+        latestEpisodeName: n.latestEpisodeName,
+        detectedAt: n.detectedAt,
+        isRead: n.isRead,
+      );
+    }
+    if (changed) await _save();
+    return changed;
   }
 
   // ---- used by the sync engine ----

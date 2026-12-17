@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+
+import '../../core/site_domain.dart';
 
 import '../../domain/notifications.dart';
 import '../sync/sync_collection.dart';
@@ -211,6 +214,87 @@ class CloudSyncRepository {
     }
     return result;
   }
+  // ---------------------------------------------- domain-move link migration
+
+  /// Re-keys site links stored in cloud docs to the live host, with field
+  /// updates in place (iOS `migrateStoredLinks`). Must run before reconciling:
+  /// records are matched by link, so old-host docs would otherwise be
+  /// duplicated. If a doc already exists under the live-host key it was
+  /// written after the move, so the old-host doc is dropped.
+  Future<void> migrateStoredLinks() async {
+    final uid = _uid();
+    if (uid == null) return;
+    Map<String, Object?> moved(Map<String, dynamic> d, List<String> fields) => {
+          for (final f in fields)
+            if (d[f] is String && SiteDomain.live(d[f] as String) != d[f]) f: SiteDomain.live(d[f] as String),
+        };
+
+    await _migrateCollection(uid, 'favorites', 'linkToDetails', (d) {
+      final updates = moved(d, const ['linkToDetails', 'linkToWatch', 'watchMovieLinkWithEpisodeId']);
+      final seasons = d['seasonsList'];
+      if (seasons is List) {
+        final migrated = [
+          for (final s in seasons)
+            if (s is Map)
+              {
+                ...s,
+                if (s['episodes'] is List)
+                  'episodes': [
+                    for (final e in s['episodes'] as List)
+                      if (e is Map && e['link'] is String) {...e, 'link': SiteDomain.live(e['link'] as String)} else e,
+                  ],
+              }
+            else
+              s,
+        ];
+        if (jsonEncode(migrated) != jsonEncode(seasons)) updates['seasonsList'] = migrated;
+      }
+      return updates;
+    });
+    await _migrateCollection(uid, 'watched', 'linkToDetails', (d) => moved(d, const ['linkToDetails']));
+    await _migrateCollection(uid, 'watchedEpisodes', 'episodeLink', (d) => moved(d, const ['episodeLink']));
+    await _migrateCollection(uid, 'playbackProgress', 'contentLink', (d) => moved(d, const ['contentLink']));
+    await _migrateCollection(uid, _snapshots, 'linkToDetails', (d) {
+      final updates = moved(d, const ['linkToDetails']);
+      final links = d['knownEpisodeLinks'];
+      if (links is List) {
+        final live = [for (final l in links) l is String ? SiteDomain.live(l) : l];
+        if (!listEquals(live, links)) updates['knownEpisodeLinks'] = live;
+      }
+      return updates;
+    });
+    await _migrateCollection(uid, _notifications, 'showLinkToDetails', (d) => moved(d, const ['showLinkToDetails']));
+  }
+
+  Future<void> _migrateCollection(
+    String uid,
+    String name,
+    String keyField,
+    Map<String, Object?> Function(Map<String, dynamic>) rewrite,
+  ) async {
+    try {
+      final docs = (await _named(uid, name).get()).docs;
+      final keys = {for (final d in docs) if (d.data()[keyField] is String) d.data()[keyField] as String};
+      for (final doc in docs) {
+        final data = doc.data();
+        final updates = rewrite(data);
+        if (updates.isEmpty) continue;
+        final oldKey = data[keyField], newKey = updates[keyField];
+        if (oldKey is String && newKey is String) {
+          keys.remove(oldKey);
+          if (keys.contains(newKey)) {
+            await doc.reference.delete();
+            continue;
+          }
+          keys.add(newKey);
+        }
+        await doc.reference.update(updates);
+      }
+    } catch (e) {
+      debugPrint('[sync] link migration failed for $name: $e');
+    }
+  }
+
   // ------------------------------------- episode snapshots & notifications
   //
   // Never deleted. Snapshots: newest `lastCheckedAt` wins. Notifications: newest

@@ -16,6 +16,7 @@ import 'repositories/stream_repository.dart';
 import 'repositories/title_repository.dart';
 import 'repositories/watched_repository.dart';
 import 'repositories/watched_shows_repository.dart';
+import 'sync/link_migration.dart';
 
 /// Dependency graph. Override any of these in tests (or `main`) to swap an
 /// implementation — e.g. a fake [CatalogRepository] in a view-model test.
@@ -60,6 +61,17 @@ final notificationsRepositoryProvider = Provider(
 );
 final watchedShowsRepositoryProvider = Provider(
   (ref) => WatchedShowsRepository(ref.watch(sharedPreferencesProvider), ref.watch(cloudSyncRepositoryProvider)),
+);
+
+/// Re-keys saved links after a site-domain move.
+final linkMigrationProvider = Provider(
+  (ref) => LinkMigration(
+    favorites: ref.watch(favoritesRepositoryProvider),
+    watched: ref.watch(watchedRepositoryProvider),
+    watchedShows: ref.watch(watchedShowsRepositoryProvider),
+    progress: ref.watch(progressRepositoryProvider),
+    notifications: ref.watch(notificationsRepositoryProvider),
+  ),
 );
 
 /// Ticks whenever resume points change (player saves, clears, syncs), so

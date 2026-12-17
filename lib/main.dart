@@ -13,12 +13,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   final (prefs, _, _) = await (SharedPreferences.getInstance(), SiteDomain.init(), _initFirebase()).wait;
-  runApp(
-    ProviderScope(
-      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-      child: const OneHdApp(),
-    ),
-  );
+  final container = ProviderContainer(overrides: [sharedPreferencesProvider.overrideWithValue(prefs)]);
+
+  // Like the iOS splash: if we're on a fallback mirror, move back to the
+  // preferred domain when it serves again (at most every 6 h; free otherwise),
+  // then point saved links at the live domain before anything reads them.
+  await SiteDomain.returnToPreferredIfNeeded();
+  await container.read(linkMigrationProvider).runLocal();
+
+  runApp(UncontrolledProviderScope(container: container, child: const OneHdApp()));
 }
 
 /// Same Firebase project as the native iOS / Android apps (`hd-movies-df708`).

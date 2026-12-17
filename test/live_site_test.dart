@@ -28,6 +28,12 @@ void main() {
     await SiteDomain.init();
   });
 
+  test('domain probe: live host accepted, parked / dead ones rejected', () async {
+    expect(await SiteDomain.probeHost('1hd.one'), '1hd.one');
+    expect(await SiteDomain.probeHost('1hd.to'), isNull, reason: 'parked placeholder answers 200');
+    expect(await SiteDomain.probeHost('1hd.zz-not-a-domain'), isNull);
+  });
+
   test('home', () async {
     final h = await catalog.home();
     expect(h.featured, isNotEmpty);

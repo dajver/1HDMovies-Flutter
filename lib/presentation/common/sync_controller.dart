@@ -39,6 +39,11 @@ class SyncController extends Notifier<SyncStatus> {
     state = SyncStatus(isSyncing: true, lastSync: state.lastSync);
     String? error;
     try {
+      // Domain-move hygiene first: records are matched by link, so old-host
+      // links (local or cloud) would otherwise be duplicated.
+      final migration = ref.read(linkMigrationProvider);
+      await migration.runLocal();
+      await cloud.migrateStoredLinks();
       await cloud.syncAll({
         SyncCollection.favorites: ref.read(favoritesRepositoryProvider).store,
         SyncCollection.watched: ref.read(watchedShowsRepositoryProvider).store,
@@ -46,6 +51,8 @@ class SyncController extends Notifier<SyncStatus> {
         SyncCollection.playbackProgress: ref.read(progressRepositoryProvider).store,
       });
       await cloud.syncNotifications(ref.read(notificationsRepositoryProvider));
+      // Old-host records another (older) device uploaded meanwhile.
+      await migration.runLocal();
     } catch (e) {
       debugPrint('[sync] failed: $e');
       error = 'Sync failed. Check your connection and try again.';

@@ -79,6 +79,43 @@ class SyncedStore {
     return _save();
   }
 
+  /// Re-keys everything after a site-domain move ([rewrite] maps an old-host
+  /// link to the live host; [rewriteData] fixes links inside the data).
+  /// Collision rule (iOS `LinkMigration`): a record already under the new key
+  /// was saved after the move, so it wins and the old-host one is dropped.
+  /// Returns whether anything changed.
+  Future<bool> rekey(String Function(String) rewrite, {Map<String, Object?> Function(Map<String, Object?>)? rewriteData}) async {
+    var changed = false;
+    for (final old in _records.keys.toList()) {
+      final record = _records[old]!;
+      final data = rewriteData == null ? record.data : rewriteData(record.data);
+      final dataChanged = rewriteData != null && jsonEncode(data) != jsonEncode(record.data);
+      final key = rewrite(old);
+      if (key == old) {
+        if (dataChanged) {
+          _records[old] = SyncedRecord(old, record.date, data);
+          changed = true;
+        }
+        continue;
+      }
+      _records.remove(old);
+      changed = true;
+      if (_records.containsKey(key)) continue; // newer copy under the live host wins
+      _records[key] = SyncedRecord(key, record.date, data);
+    }
+    for (final old in _tombstones.keys.toList()) {
+      final key = rewrite(old);
+      if (key == old) continue;
+      final at = _tombstones.remove(old)!;
+      changed = true;
+      if (_records.containsKey(key)) continue;
+      final existing = _tombstones[key];
+      if (existing == null || at.isAfter(existing)) _tombstones[key] = at;
+    }
+    if (changed) await _save();
+    return changed;
+  }
+
   /// Drops tombstones a sync has handled — unless one was re-dated meanwhile.
   Future<void> clearTombstones(Map<String, DateTime> handled) {
     handled.forEach((k, at) {
