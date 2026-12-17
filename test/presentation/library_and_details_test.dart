@@ -6,25 +6,6 @@ import 'package:one_hd_movies/presentation/details/details_view_model.dart';
 
 import 'fakes.dart';
 
-MovieDetails details(String id) => MovieDetails(
-      name: 'Title $id',
-      thumbnail: '',
-      link: 'https://1hd.one/movie/$id/',
-      type: MediaType.movie,
-      description: '',
-      quality: 'HD',
-      duration: '',
-      imdb: '',
-      release: '2026-01-01',
-      genres: const [TagRef('Drama', '/genre/drama')],
-      casts: const [],
-      countries: const [],
-      productions: const [],
-      years: const [],
-      seasons: const [],
-      related: const [],
-    );
-
 Season season(int n, int episodes) => Season(
       id: 's$n',
       title: 'Season $n',

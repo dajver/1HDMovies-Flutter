@@ -53,3 +53,22 @@ Future<ProviderContainer> makeContainer({FakeCatalog? catalog, Map<String, Objec
 
 /// Lets queued microtasks / repository futures complete.
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 10));
+
+MovieDetails details(String id) => MovieDetails(
+      name: 'Title $id',
+      thumbnail: '',
+      link: 'https://1hd.one/movie/$id/',
+      type: MediaType.movie,
+      description: '',
+      quality: 'HD',
+      duration: '',
+      imdb: '',
+      release: '2026-01-01',
+      genres: const [TagRef('Drama', '/genre/drama')],
+      casts: const [],
+      countries: const [],
+      productions: const [],
+      years: const [],
+      seasons: const [],
+      related: const [],
+    );

@@ -63,7 +63,15 @@ class EpisodeChip extends StatefulWidget {
   final String name;
   final bool watched;
   final VoidCallback onTap;
-  const EpisodeChip({super.key, required this.number, required this.name, required this.watched, required this.onTap});
+  final VoidCallback? onLongPress;
+  const EpisodeChip({
+    super.key,
+    required this.number,
+    required this.name,
+    required this.watched,
+    required this.onTap,
+    this.onLongPress,
+  });
 
   @override
   State<EpisodeChip> createState() => _EpisodeChipState();
@@ -82,6 +90,8 @@ class _EpisodeChipState extends State<EpisodeChip> {
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        onSecondaryTap: widget.onLongPress,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           constraints: const BoxConstraints(maxWidth: 200),

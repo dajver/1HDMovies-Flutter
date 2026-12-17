@@ -5,6 +5,7 @@ import '../../domain/models.dart';
 import '../account/account_screen.dart';
 import '../details/details_screen.dart';
 import '../favorites/favorites_screen.dart';
+import '../favorites/watched_screen.dart';
 import '../listing/listing_screen.dart';
 import '../player/player_screen.dart';
 import '../player/player_view_model.dart';
@@ -22,6 +23,8 @@ abstract final class AppRoutes {
   static void search(BuildContext context) => pushIos(context, const SearchScreen());
 
   static void favorites(BuildContext context) => pushIos(context, const FavoritesScreen());
+
+  static void watched(BuildContext context) => pushIos(context, const WatchedScreen());
 
   static void account(BuildContext context) => pushIos(context, const AccountScreen());
 

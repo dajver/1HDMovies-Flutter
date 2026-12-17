@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../common/ios_style.dart';
 import '../common/library_notifiers.dart';
 import '../common/movie_widgets.dart';
+import '../common/navigation.dart';
 
 /// `FavoriteView`. Rebuilds whenever [favoritesProvider] changes.
 class FavoritesScreen extends ConsumerWidget {
@@ -12,9 +13,12 @@ class FavoritesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final items = ref.watch(favoritesProvider);
+    // Show-level watched titles live in the Watched screen (iOS behaviour).
+    final items = ref.watch(activeFavoritesProvider);
     return Scaffold(
-      appBar: iosNavBar(context, title: 'Favorites'),
+      appBar: iosNavBar(context, title: 'Favorites', actions: [
+        BarIcon(icon: CupertinoIcons.eye_fill, color: Ios.green, tooltip: 'Watched', onTap: () => AppRoutes.watched(context)),
+      ]),
       body: items.isEmpty
           ? Center(
               child: Column(

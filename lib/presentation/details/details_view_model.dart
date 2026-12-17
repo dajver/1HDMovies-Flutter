@@ -45,6 +45,23 @@ class DetailsViewModel extends Notifier<DetailsState> {
     if (d != null) await ref.read(favoritesProvider.notifier).toggle(d);
   }
 
+  Future<void> toggleWatched() async {
+    final d = state.details;
+    if (d != null) await ref.read(watchedShowsProvider.notifier).toggle(d.link);
+  }
+
+  // ---- manual episode marks (long-press on iOS) ----
+
+  Future<void> markEpisode(Episode e, {required bool watched}) => watched
+      ? ref.read(watchedProvider.notifier).markWatched(e.link)
+      : ref.read(watchedProvider.notifier).unmarkWatched(e.link);
+
+  Future<void> markSeason(Season s, {required bool watched}) {
+    final links = s.episodes.map((e) => e.link);
+    final notifier = ref.read(watchedProvider.notifier);
+    return watched ? notifier.markAll(links) : notifier.unmarkAll(links);
+  }
+
   /// The site has no trailers — a YouTube search for "`title` `year` trailer".
   Uri? trailerUri() {
     final d = state.details;

@@ -26,6 +26,7 @@ class DetailsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: iosNavBar(context, title: d?.name ?? '', actions: [
+        if (d != null) _WatchedButton(link: d.link, onTap: vm.toggleWatched),
         if (d != null) _FavoriteButton(link: d.link, onTap: vm.toggleFavorite),
       ]),
       body: switch (s) {
@@ -55,6 +56,24 @@ class _FavoriteButton extends ConsumerWidget {
       icon: fav ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
       color: fav ? Ios.red : Colors.white,
       tooltip: fav ? 'Remove from Favorites' : 'Add to Favorites',
+      onTap: onTap,
+    );
+  }
+}
+
+/// Show-level watched toggle (iOS toolbar eye).
+class _WatchedButton extends ConsumerWidget {
+  final String link;
+  final VoidCallback onTap;
+  const _WatchedButton({required this.link, required this.onTap});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final watched = ref.watch(isShowWatchedProvider(link));
+    return BarIcon(
+      icon: watched ? CupertinoIcons.eye_fill : CupertinoIcons.eye_slash,
+      color: watched ? Ios.green : Colors.white,
+      tooltip: watched ? 'Mark as Unwatched' : 'Mark as Watched',
       onTap: onTap,
     );
   }
@@ -283,6 +302,7 @@ class _DetailsBody extends ConsumerWidget {
                 text: d.seasons[i].title,
                 selected: i == state.selectedSeason,
                 onTap: () => vm.selectSeason(i),
+                onLongPress: () => _seasonMenu(context, d.seasons[i], watched),
               ),
           ],
         ),
@@ -301,6 +321,7 @@ class _DetailsBody extends ConsumerWidget {
                     name: season.episodes[i].name,
                     watched: watched.contains(season.episodes[i].link),
                     onTap: () => AppRoutes.watchEpisode(context, title: d.name, episodes: season.episodes, index: i),
+                    onLongPress: () => _episodeMenu(context, season.episodes[i], watched),
                   ),
                 ],
               ],
@@ -309,6 +330,26 @@ class _DetailsBody extends ConsumerWidget {
         ],
       ]),
     );
+  }
+
+  void _episodeMenu(BuildContext context, Episode e, Set<String> watched) {
+    final isWatched = watched.contains(e.link);
+    showIosActions(context, title: e.label, actions: [
+      isWatched
+          ? IosAction('Mark as Unwatched', () => vm.markEpisode(e, watched: false), destructive: true)
+          : IosAction('Mark as Watched', () => vm.markEpisode(e, watched: true)),
+    ]);
+  }
+
+  /// A partially watched season offers both.
+  void _seasonMenu(BuildContext context, Season s, Set<String> watched) {
+    final links = s.episodes.map((e) => e.link);
+    showIosActions(context, title: s.title, actions: [
+      if (links.any((l) => !watched.contains(l)))
+        IosAction('Mark Season as Watched', () => vm.markSeason(s, watched: true)),
+      if (links.any(watched.contains))
+        IosAction('Mark Season as Unwatched', () => vm.markSeason(s, watched: false), destructive: true),
+    ]);
   }
 
   List<Widget> _gap(double space, List<Widget> children) => [

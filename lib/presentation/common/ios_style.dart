@@ -32,6 +32,37 @@ class Ios {
   static int gridColumns(BuildContext c) => isRegular(c) ? 6 : 3;
 }
 
+/// One entry of an iOS context menu / action sheet.
+class IosAction {
+  final String label;
+  final VoidCallback onTap;
+  final bool destructive;
+  const IosAction(this.label, this.onTap, {this.destructive = false});
+}
+
+/// iOS `contextMenu` stand-in: an action sheet (long-press on touch,
+/// right-click on desktop).
+void showIosActions(BuildContext context, {String? title, required List<IosAction> actions}) {
+  showCupertinoModalPopup<void>(
+    context: context,
+    builder: (ctx) => CupertinoActionSheet(
+      title: title == null ? null : Text(title),
+      actions: [
+        for (final a in actions)
+          CupertinoActionSheetAction(
+            isDestructiveAction: a.destructive,
+            onPressed: () {
+              Navigator.pop(ctx);
+              a.onTap();
+            },
+            child: Text(a.label),
+          ),
+      ],
+      cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+    ),
+  );
+}
+
 /// SwiftUI `ProgressView()`.
 class Spinner extends StatelessWidget {
   final double radius;
@@ -172,7 +203,8 @@ class SeasonChip extends StatefulWidget {
   final String text;
   final bool selected;
   final VoidCallback onTap;
-  const SeasonChip({super.key, required this.text, required this.selected, required this.onTap});
+  final VoidCallback? onLongPress;
+  const SeasonChip({super.key, required this.text, required this.selected, required this.onTap, this.onLongPress});
 
   @override
   State<SeasonChip> createState() => _SeasonChipState();
@@ -189,6 +221,8 @@ class _SeasonChipState extends State<SeasonChip> {
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        onSecondaryTap: widget.onLongPress,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

@@ -58,32 +58,11 @@ class _ContinueWatchingCardState extends ConsumerState<ContinueWatchingCard> {
       };
 
   /// iOS context menu: Open TV Show / Open Movie, Remove from Continue Watching.
-  void _showMenu() {
-    showCupertinoModalPopup<void>(
-      context: context,
-      builder: (ctx) => CupertinoActionSheet(
-        title: Text(item.title),
-        actions: [
-          CupertinoActionSheetAction(
-            onPressed: () {
-              Navigator.pop(ctx);
-              AppRoutes.details(context, item.id);
-            },
-            child: Text(item is ShowItem ? 'Open TV Show' : 'Open Movie'),
-          ),
-          CupertinoActionSheetAction(
-            isDestructiveAction: true,
-            onPressed: () {
-              Navigator.pop(ctx);
-              ref.read(continueWatchingProvider.notifier).remove(item);
-            },
-            child: const Text('Remove from Continue Watching'),
-          ),
-        ],
-        cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-      ),
-    );
-  }
+  void _showMenu() => showIosActions(context, title: item.title, actions: [
+        IosAction(item is ShowItem ? 'Open TV Show' : 'Open Movie', () => AppRoutes.details(context, item.id)),
+        IosAction('Remove from Continue Watching', () => ref.read(continueWatchingProvider.notifier).remove(item),
+            destructive: true),
+      ]);
 
   String get _subtitle {
     final it = item;

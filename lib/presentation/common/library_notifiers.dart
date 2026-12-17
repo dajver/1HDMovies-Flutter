@@ -37,10 +37,29 @@ class WatchedNotifier extends Notifier<Set<String>> {
   @override
   Set<String> build() => ref.watch(watchedRepositoryProvider).load();
 
-  Future<void> markWatched(String link) async {
-    if (state.contains(link)) return;
-    state = {...state, link};
-    await ref.read(watchedRepositoryProvider).markWatched(link);
+  Future<void> markWatched(String link) => markAll([link]);
+
+  Future<void> unmarkWatched(String link) => unmarkAll([link]);
+
+  /// Only touches links that need changing (iOS "Mark season as watched").
+  Future<void> markAll(Iterable<String> links) async {
+    final todo = links.where((l) => !state.contains(l)).toList();
+    if (todo.isEmpty) return;
+    state = {...state, ...todo};
+    final repo = ref.read(watchedRepositoryProvider);
+    for (final l in todo) {
+      await repo.markWatched(l);
+    }
+  }
+
+  Future<void> unmarkAll(Iterable<String> links) async {
+    final todo = links.where(state.contains).toList();
+    if (todo.isEmpty) return;
+    state = {...state}..removeAll(todo);
+    final repo = ref.read(watchedRepositoryProvider);
+    for (final l in todo) {
+      await repo.unmarkWatched(l);
+    }
   }
 
   void reload() => state = ref.read(watchedRepositoryProvider).load();
@@ -57,6 +76,8 @@ class WatchedShowsNotifier extends Notifier<Set<String>> {
     state = {...state, showLink};
     await ref.read(watchedShowsRepositoryProvider).markWatched(showLink);
   }
+
+  Future<void> toggle(String showLink) => state.contains(showLink) ? removeWatched(showLink) : markWatched(showLink);
 
   Future<void> removeWatched(String showLink) async {
     state = {...state}..remove(showLink);
@@ -98,3 +119,20 @@ class SearchHistoryNotifier extends Notifier<List<String>> {
 }
 
 final searchHistoryProvider = NotifierProvider<SearchHistoryNotifier, List<String>>(SearchHistoryNotifier.new);
+
+/// `ref.watch(isShowWatchedProvider(link))` rebuilds only when that show flips.
+final isShowWatchedProvider = Provider.family<bool, String>(
+  (ref, link) => ref.watch(watchedShowsProvider).contains(link),
+);
+
+/// Favorites screen: favorites not marked show-level watched (those live in Watched).
+final activeFavoritesProvider = Provider<List<MovieItem>>((ref) {
+  final watched = ref.watch(watchedShowsProvider);
+  return ref.watch(favoritesProvider).where((m) => !watched.contains(m.link)).toList();
+});
+
+/// Watched screen: favorites marked show-level watched.
+final watchedFavoritesProvider = Provider<List<MovieItem>>((ref) {
+  final watched = ref.watch(watchedShowsProvider);
+  return ref.watch(favoritesProvider).where((m) => watched.contains(m.link)).toList();
+});
