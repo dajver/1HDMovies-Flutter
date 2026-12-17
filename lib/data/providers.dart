@@ -7,6 +7,7 @@ import 'repositories/auth_repository.dart';
 import 'repositories/catalog_repository.dart';
 import 'repositories/cloud_sync_repository.dart';
 import 'repositories/favorites_repository.dart';
+import 'repositories/notifications_repository.dart';
 import 'repositories/progress_repository.dart';
 import 'repositories/search_history_repository.dart';
 import 'repositories/settings_repository.dart';
@@ -51,6 +52,9 @@ final watchedRepositoryProvider = Provider(
 );
 final progressRepositoryProvider = Provider(
   (ref) => ProgressRepository(ref.watch(sharedPreferencesProvider), ref.watch(cloudSyncRepositoryProvider)),
+);
+final notificationsRepositoryProvider = Provider(
+  (ref) => NotificationsRepository(ref.watch(sharedPreferencesProvider), ref.watch(cloudSyncRepositoryProvider)),
 );
 final watchedShowsRepositoryProvider = Provider(
   (ref) => WatchedShowsRepository(ref.watch(sharedPreferencesProvider), ref.watch(cloudSyncRepositoryProvider)),

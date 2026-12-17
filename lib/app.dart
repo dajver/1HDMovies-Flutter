@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'data/providers.dart';
 import 'presentation/common/ios_style.dart';
 import 'presentation/common/sync_controller.dart';
+import 'presentation/notifications/notifications_view_model.dart';
 import 'presentation/dashboard/dashboard_screen.dart';
 
 class OneHdApp extends ConsumerStatefulWidget {
@@ -22,6 +23,19 @@ class _OneHdAppState extends ConsumerState<OneHdApp> {
     super.initState();
     // Back in the foreground: pick up what other devices did meanwhile.
     _lifecycle = AppLifecycleListener(onResume: () => ref.read(syncControllerProvider.notifier).syncIfStale());
+    _startup();
+  }
+
+  /// Like the iOS app's launch task: sync first (if signed in), then look for
+  /// new episodes so the check sees snapshots other devices already took.
+  Future<void> _startup() async {
+    try {
+      final user = await ref.read(authStateProvider.future).timeout(const Duration(seconds: 5));
+      if (user != null) await ref.read(syncControllerProvider.notifier).syncNow();
+    } catch (_) {
+      // No auth answer in time — still check, just without the sync first.
+    }
+    if (mounted) await ref.read(notificationsProvider.notifier).checkForNewEpisodes();
   }
 
   @override

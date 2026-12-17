@@ -2,7 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:one_hd_movies/data/repositories/cloud_sync_repository.dart';
+import 'package:one_hd_movies/data/repositories/notifications_repository.dart';
 import 'package:one_hd_movies/data/sync/sync_collection.dart';
+import 'package:one_hd_movies/domain/models.dart';
+import 'package:one_hd_movies/domain/notifications.dart';
 import 'package:one_hd_movies/data/sync/synced_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -179,6 +182,52 @@ void main() {
       await sync.drain();
       final d = (await docs(SyncCollection.playbackProgress)).single;
       expect(d['deleted'], true);
+    });
+  });
+
+  // Episode snapshots & notifications: never deleted; newest date wins.
+  group('snapshots & notifications', () {
+    late NotificationsRepository repo;
+    setUp(() async {
+      repo = NotificationsRepository(await SharedPreferences.getInstance(), sync);
+    });
+
+    test('newer cloud snapshot replaces the local one; older is overwritten by local', () async {
+      await repo.applyRemoteSnapshot(EpisodeSnapshot(a, ['e1'], t1));
+      await db.collection('users').doc(uid).collection('episodeSnapshots').add({
+        'linkToDetails': a, 'knownEpisodeLinks': ['e1', 'e2'], 'lastCheckedAt': Timestamp.fromDate(t2),
+      });
+      await sync.syncNotifications(repo);
+      expect(repo.snapshot(a)!.knownEpisodeLinks, ['e1', 'e2']);
+
+      await repo.applyRemoteSnapshot(EpisodeSnapshot(a, ['e1', 'e2', 'e3'], t3));
+      await sync.syncNotifications(repo);
+      final cloud = (await db.collection('users').doc(uid).collection('episodeSnapshots').get()).docs.single.data();
+      expect(cloud['knownEpisodeLinks'], ['e1', 'e2', 'e3']);
+    });
+
+    test('a "read" on the same batch propagates both ways; a newer batch wins outright', () async {
+      final batch = ShowNotification(
+        showLink: a, showName: 'A', showThumbnail: '', newEpisodeCount: 2,
+        latestEpisodeNumber: 'Episode 2', latestEpisodeName: '', detectedAt: t2, isRead: false,
+      );
+      await repo.applyRemoteNotification(batch);
+      await sync.syncNotifications(repo); // uploads it
+      final col = db.collection('users').doc(uid).collection('showNotifications');
+      await (await col.get()).docs.single.reference.update({'isRead': true}); // read on another device
+
+      await sync.syncNotifications(repo);
+      expect(repo.notification(a)!.isRead, isTrue);
+
+      await repo.addNewEpisodes(
+        showLink: a, showName: 'A', showThumbnail: '', at: t3,
+        newEpisodes: const [Episode(number: 'Episode 3', name: '', link: 'e3')],
+      );
+      await sync.drain();
+      final doc = (await col.get()).docs.single.data();
+      expect(doc['isRead'], false);
+      expect(doc['newEpisodeCount'], 1, reason: 'count restarts after it was read');
+      expect(doc['latestEpisodeNumber'], 'Episode 3');
     });
   });
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../data/sync/sync_collection.dart';
+import '../notifications/notifications_view_model.dart';
 import 'library_notifiers.dart';
 
 class SyncStatus {
@@ -27,9 +28,14 @@ class SyncController extends Notifier<SyncStatus> {
     return SyncStatus(lastSync: millis == null ? null : DateTime.fromMillisecondsSinceEpoch(millis));
   }
 
-  Future<void> syncNow() async {
+  Future<void>? _inFlight;
+
+  /// Concurrent callers share one run (and can await its end).
+  Future<void> syncNow() => _inFlight ??= _sync().whenComplete(() => _inFlight = null);
+
+  Future<void> _sync() async {
     final cloud = ref.read(cloudSyncRepositoryProvider);
-    if (state.isSyncing || !cloud.isSignedIn) return;
+    if (!cloud.isSignedIn) return;
     state = SyncStatus(isSyncing: true, lastSync: state.lastSync);
     String? error;
     try {
@@ -39,6 +45,7 @@ class SyncController extends Notifier<SyncStatus> {
         SyncCollection.watchedEpisodes: ref.read(watchedRepositoryProvider).store,
         SyncCollection.playbackProgress: ref.read(progressRepositoryProvider).store,
       });
+      await cloud.syncNotifications(ref.read(notificationsRepositoryProvider));
     } catch (e) {
       debugPrint('[sync] failed: $e');
       error = 'Sync failed. Check your connection and try again.';
@@ -49,6 +56,7 @@ class SyncController extends Notifier<SyncStatus> {
     ref.read(favoritesProvider.notifier).reload();
     ref.read(watchedProvider.notifier).reload();
     ref.read(watchedShowsProvider.notifier).reload();
+    ref.read(notificationsProvider.notifier).reload();
     state = SyncStatus(lastSync: now, error: error);
   }
 

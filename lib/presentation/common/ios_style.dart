@@ -106,6 +106,16 @@ Future<T?> showIosPicker<T>(
   );
 }
 
+/// "now", "5 min. ago", "3 hr. ago", "yesterday", "4 days ago".
+String relativeTime(DateTime t) {
+  final d = DateTime.now().difference(t);
+  if (d.inMinutes < 1) return 'now';
+  if (d.inHours < 1) return '${d.inMinutes} min. ago';
+  if (d.inDays < 1) return '${d.inHours} hr. ago';
+  if (d.inDays == 1) return 'yesterday';
+  return '${d.inDays} days ago';
+}
+
 /// SwiftUI `ProgressView()`.
 class Spinner extends StatelessWidget {
   final double radius;

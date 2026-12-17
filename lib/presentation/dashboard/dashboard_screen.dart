@@ -8,6 +8,7 @@ import '../common/movie_widgets.dart';
 import '../common/navigation.dart';
 import '../continue_watching/continue_watching_row.dart';
 import '../continue_watching/continue_watching_view_model.dart';
+import '../notifications/notifications_view_model.dart';
 import 'dashboard_view_model.dart';
 import 'featured_carousel.dart';
 
@@ -25,6 +26,7 @@ class DashboardScreen extends ConsumerWidget {
     return Scaffold(
       appBar: iosNavBar(context, title: '1HD Movies', actions: [
         BarIcon(icon: CupertinoIcons.search, tooltip: 'Search', onTap: () => AppRoutes.search(context)),
+        _BellButton(unread: ref.watch(notificationsProvider.select((s) => s.unreadCount))),
         BarIcon(
           icon: CupertinoIcons.heart_fill,
           color: Ios.red,
@@ -82,5 +84,34 @@ class DashboardScreen extends ConsumerWidget {
         visible[i],
       ],
     ];
+  }
+}
+
+/// Bell with the unread-count badge (iOS dashboard toolbar).
+class _BellButton extends StatelessWidget {
+  final int unread;
+  const _BellButton({required this.unread});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        BarIcon(icon: CupertinoIcons.bell_fill, tooltip: 'Notifications', onTap: () => AppRoutes.notifications(context)),
+        if (unread > 0)
+          Positioned(
+            right: 2,
+            top: 4,
+            child: IgnorePointer(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(color: Ios.red, borderRadius: BorderRadius.circular(8)),
+                child: Text('${unread > 99 ? 99 : unread}',
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }

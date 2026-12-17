@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../domain/notifications.dart';
 import '../sync/sync_collection.dart';
 import '../sync/synced_store.dart';
+import 'notifications_repository.dart';
 
 /// Cross-device sync with the native apps' Firestore data — a port of the iOS
 /// `FirebaseSyncService` rules, which every client must follow identically:
@@ -75,16 +77,7 @@ class CloudSyncRepository {
   /// "finished" clear could otherwise re-create a doc that was just deleted.
   final Map<String, Future<void>> _chains = {};
 
-  void _enqueue(SyncCollection c, String key, Future<void> Function() op) {
-    final chainKey = '${c.path}|$key';
-    late final Future<void> next;
-    next = (_chains[chainKey] ?? Future<void>.value()).then((_) => op()).catchError((Object e) {
-      debugPrint('[sync] ${c.path} write failed: $e');
-    }).whenComplete(() {
-      if (identical(_chains[chainKey], next)) _chains.remove(chainKey);
-    });
-    _chains[chainKey] = next;
-  }
+  void _enqueue(SyncCollection c, String key, Future<void> Function() op) => _enqueueNamed(c.path, key, op);
 
   /// Waits for in-flight single-record writes (done before a full sync).
   Future<void> drain() => Future.wait(_chains.values.toList());
@@ -218,7 +211,141 @@ class CloudSyncRepository {
     }
     return result;
   }
+  // ------------------------------------- episode snapshots & notifications
+  //
+  // Never deleted. Snapshots: newest `lastCheckedAt` wins. Notifications: newest
+  // `detectedAt` wins; on the same batch a "read" propagates (iOS rules).
+
+  static const _snapshots = 'episodeSnapshots';
+  static const _notifications = 'showNotifications';
+
+  CollectionReference<Map<String, dynamic>> _named(String uid, String name) =>
+      _firestore().collection('users').doc(uid).collection(name);
+
+  static DateTime _ts(Object? v) => v is Timestamp ? v.toDate() : DateTime.fromMillisecondsSinceEpoch(0);
+
+  static Map<String, Object> _snapshotData(EpisodeSnapshot s) => {
+        'linkToDetails': s.showLink,
+        'knownEpisodeLinks': s.knownEpisodeLinks,
+        'lastCheckedAt': Timestamp.fromDate(s.lastCheckedAt),
+      };
+
+  static Map<String, Object> _notificationData(ShowNotification n) => {
+        'showLinkToDetails': n.showLink,
+        'showName': n.showName,
+        'showThumbnail': n.showThumbnail,
+        'newEpisodeCount': n.newEpisodeCount,
+        'latestEpisodeNumber': n.latestEpisodeNumber,
+        'latestEpisodeName': n.latestEpisodeName,
+        'detectedAt': Timestamp.fromDate(n.detectedAt),
+        'isRead': n.isRead,
+      };
+
+  void uploadSnapshot(EpisodeSnapshot s) {
+    final uid = _uid();
+    if (uid == null) return;
+    _enqueueNamed(_snapshots, s.showLink, () => _uploadSnapshot(uid, s));
+  }
+
+  Future<void> _uploadSnapshot(String uid, EpisodeSnapshot s) async {
+    final col = _named(uid, _snapshots);
+    final docs = (await col.where('linkToDetails', isEqualTo: s.showLink).get()).docs;
+    if (docs.isEmpty) {
+      await col.add(_snapshotData(s));
+    } else if (s.lastCheckedAt.isAfter(_ts(docs.first.data()['lastCheckedAt']))) {
+      await docs.first.reference.set(_snapshotData(s));
+    }
+  }
+
+  void uploadNotification(ShowNotification n) {
+    final uid = _uid();
+    if (uid == null) return;
+    _enqueueNamed(_notifications, n.showLink, () => _uploadNotification(uid, n));
+  }
+
+  Future<void> _uploadNotification(String uid, ShowNotification n) async {
+    final col = _named(uid, _notifications);
+    final docs = (await col.where('showLinkToDetails', isEqualTo: n.showLink).get()).docs;
+    if (docs.isEmpty) {
+      await col.add(_notificationData(n));
+      return;
+    }
+    final cloud = docs.first.data();
+    final cloudDate = _ts(cloud['detectedAt']);
+    if (n.detectedAt.isAfter(cloudDate)) {
+      await docs.first.reference.set(_notificationData(n));
+    } else if (n.detectedAt == cloudDate && n.isRead && cloud['isRead'] != true) {
+      await docs.first.reference.update({'isRead': true});
+    }
+  }
+
+  void markNotificationsRead(List<String> showLinks) {
+    final uid = _uid();
+    if (uid == null || showLinks.isEmpty) return;
+    final links = showLinks.toSet();
+    _enqueueNamed(_notifications, '*read*', () async {
+      for (final doc in (await _named(uid, _notifications).get()).docs) {
+        if (links.contains(doc.data()['showLinkToDetails']) && doc.data()['isRead'] != true) {
+          await doc.reference.update({'isRead': true});
+        }
+      }
+    });
+  }
+
+  /// Full pass: push every local snapshot / notification, then pull newer ones.
+  Future<void> syncNotifications(NotificationsRepository repo) async {
+    final uid = _uid();
+    if (uid == null) return;
+    for (final s in repo.snapshots.toList()) {
+      await _uploadSnapshot(uid, s);
+    }
+    for (final doc in (await _named(uid, _snapshots).get()).docs) {
+      final d = doc.data();
+      final link = d['linkToDetails'];
+      if (link is! String) continue;
+      final remote = EpisodeSnapshot(link, List<String>.from(d['knownEpisodeLinks'] as List? ?? const []), _ts(d['lastCheckedAt']));
+      final local = repo.snapshot(link);
+      if (local == null || remote.lastCheckedAt.isAfter(local.lastCheckedAt)) await repo.applyRemoteSnapshot(remote);
+    }
+
+    for (final n in repo.allNotifications.toList()) {
+      await _uploadNotification(uid, n);
+    }
+    for (final doc in (await _named(uid, _notifications).get()).docs) {
+      final d = doc.data();
+      final link = d['showLinkToDetails'];
+      if (link is! String) continue;
+      final remote = ShowNotification(
+        showLink: link,
+        showName: d['showName'] as String? ?? '',
+        showThumbnail: d['showThumbnail'] as String? ?? '',
+        newEpisodeCount: (d['newEpisodeCount'] as num?)?.toInt() ?? 0,
+        latestEpisodeNumber: d['latestEpisodeNumber'] as String? ?? '',
+        latestEpisodeName: d['latestEpisodeName'] as String? ?? '',
+        detectedAt: _ts(d['detectedAt']),
+        isRead: d['isRead'] == true,
+      );
+      final local = repo.notification(link);
+      if (local == null || remote.detectedAt.isAfter(local.detectedAt)) {
+        await repo.applyRemoteNotification(remote);
+      } else if (remote.detectedAt == local.detectedAt && remote.isRead && !local.isRead) {
+        await repo.applyRemoteNotification(local.copyWith(isRead: true));
+      }
+    }
+  }
+
+  void _enqueueNamed(String collection, String key, Future<void> Function() op) {
+    final chainKey = '$collection|$key';
+    late final Future<void> next;
+    next = (_chains[chainKey] ?? Future<void>.value()).then((_) => op()).catchError((Object e) {
+      debugPrint('[sync] $collection write failed: $e');
+    }).whenComplete(() {
+      if (identical(_chains[chainKey], next)) _chains.remove(chainKey);
+    });
+    _chains[chainKey] = next;
+  }
 }
+
 
 class _CloudEntry {
   final DocumentReference<Map<String, dynamic>> ref;

@@ -120,7 +120,7 @@ class AccountScreen extends ConsumerWidget {
               ? const Spinner(radius: 9)
               : sync.lastSync == null
                   ? null
-                  : Text(_relative(sync.lastSync!), style: Ios.caption.copyWith(color: Colors.white54)),
+                  : Text(relativeTime(sync.lastSync!), style: Ios.caption.copyWith(color: Colors.white54)),
           child: const Text('Sync Now', style: Ios.body),
         ),
         IosRow(
@@ -152,15 +152,6 @@ class AccountScreen extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  static String _relative(DateTime t) {
-    final d = DateTime.now().difference(t);
-    if (d.inMinutes < 1) return 'now';
-    if (d.inHours < 1) return '${d.inMinutes} min. ago';
-    if (d.inDays < 1) return '${d.inHours} hr. ago';
-    if (d.inDays == 1) return 'yesterday';
-    return '${d.inDays} days ago';
   }
 }
 
