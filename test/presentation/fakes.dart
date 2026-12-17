@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:one_hd_movies/data/providers.dart';
 import 'package:one_hd_movies/data/repositories/catalog_repository.dart';
 import 'package:one_hd_movies/domain/catalog.dart';
+import 'package:one_hd_movies/domain/filter.dart';
 import 'package:one_hd_movies/domain/models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -32,6 +33,17 @@ class FakeCatalog implements CatalogRepository {
     if (failing.contains(source)) throw Exception('broken page');
     final p = pages[source] ?? const [];
     // Like the site: past the end it serves the last page again.
+    return p.isEmpty ? const [] : p[(page - 1).clamp(0, p.length - 1)];
+  }
+
+  /// Filtered results by (filters, movies?) → pages.
+  final Map<(FilterOptions, bool), List<List<MovieItem>>> filteredPages = {};
+  final List<(FilterOptions, bool, int)> filteredCalls = [];
+
+  @override
+  Future<List<MovieItem>> filtered(FilterOptions filters, {required bool movies, required int page}) async {
+    filteredCalls.add((filters, movies, page));
+    final p = filteredPages[(filters, movies)] ?? const [];
     return p.isEmpty ? const [] : p[(page - 1).clamp(0, p.length - 1)];
   }
 

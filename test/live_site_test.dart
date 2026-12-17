@@ -10,6 +10,7 @@ import 'package:one_hd_movies/data/repositories/catalog_repository.dart';
 import 'package:one_hd_movies/data/repositories/stream_repository.dart';
 import 'package:one_hd_movies/data/repositories/title_repository.dart';
 import 'package:one_hd_movies/domain/catalog.dart';
+import 'package:one_hd_movies/domain/filter.dart';
 import 'package:one_hd_movies/domain/models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,6 +38,14 @@ void main() {
     expect((await catalog.listing(ListingSource.tvShows, 1)).first.type, MediaType.tvShow);
     expect(await catalog.listing(ListingSource.tag(dashboardGenres.first), 2), isNotEmpty);
     expect(await catalog.search('batman'), isNotEmpty);
+  });
+
+  test('filters narrow the catalogue', () async {
+    final all = await catalog.listing(ListingSource.movies, 1);
+    final japan = await catalog.filtered(const FilterOptions(country: 'Japan'), movies: true, page: 1);
+    expect(japan, isNotEmpty);
+    expect(japan.first.link, isNot(all.first.link));
+    expect(japan.every((m) => m.type == MediaType.movie), isTrue);
   });
 
   test('movie details + servers', () async {

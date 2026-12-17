@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/catalog.dart';
 import '../common/ios_style.dart';
 import '../common/movie_widgets.dart';
+import 'filter_bar.dart';
 import 'listing_view_model.dart';
 
 /// `AllMoviesView` / `AllTvShowsView` / `GenreMoviesView`.
@@ -38,6 +39,11 @@ class _ListingScreenState extends ConsumerState<ListingScreen> {
   Widget build(BuildContext context) {
     final s = ref.watch(listingViewModelProvider(widget.source));
 
+    // New filters → back to the top of the grid.
+    ref.listen(listingViewModelProvider(widget.source).select((s) => s.filters), (_, _) {
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+    });
+
     // Tall (desktop) windows may not scroll yet after a page — keep filling.
     ref.listen(listingViewModelProvider(widget.source), (_, next) {
       if (next.loading || !next.hasMore || next.error != null) return;
@@ -48,22 +54,34 @@ class _ListingScreenState extends ConsumerState<ListingScreen> {
 
     return Scaffold(
       appBar: iosNavBar(context, title: widget.source.title),
-      body: s.items.isEmpty && s.error != null
-          ? ErrorRetry(message: s.error!, onRetry: _vm.loadMore)
-          : PosterGrid(
-              movies: s.items,
-              controller: _scroll,
-              footer: Padding(
-                padding: const EdgeInsets.only(bottom: 24),
-                child: Center(
-                  child: s.loading
-                      ? const Spinner()
-                      : s.error != null
-                          ? TextButton(onPressed: _vm.loadMore, child: const Text('Retry', style: TextStyle(color: Ios.blue)))
-                          : const SizedBox.shrink(),
-                ),
-              ),
-            ),
+      body: Column(
+        children: [
+          if (_vm.supportsFilters)
+            Align(alignment: Alignment.centerLeft, child: FilterBar(filters: s.filters, onChanged: _vm.setFilters)),
+          Expanded(
+            child: s.items.isEmpty && s.error != null
+                ? ErrorRetry(message: s.error!, onRetry: _vm.loadMore)
+                : s.isEmptyResult
+                    ? Center(child: Text('No results found', style: Ios.body.copyWith(color: Ios.gray)))
+                    : PosterGrid(
+                        movies: s.items,
+                        controller: _scroll,
+                        footer: Padding(
+                          padding: const EdgeInsets.only(bottom: 24),
+                          child: Center(
+                            child: s.loading
+                                ? const Spinner()
+                                : s.error != null
+                                    ? TextButton(
+                                        onPressed: _vm.loadMore,
+                                        child: const Text('Retry', style: TextStyle(color: Ios.blue)))
+                                    : const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+          ),
+        ],
+      ),
     );
   }
 }
