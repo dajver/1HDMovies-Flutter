@@ -49,3 +49,10 @@ app.*.map.json
 
 # Gradle output under android/ (the root /build/ rule does not cover it)
 /android/build/
+
+# Firebase config (contains API keys) — generate locally:
+#   flutterfire configure --project=hd-movies-df708
+lib/firebase_options.dart
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+macos/Runner/GoogleService-Info.plist

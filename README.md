@@ -75,9 +75,22 @@ Same Firebase project as the native apps: **`hd-movies-df708`**. The Flutter
 app is registered there as its own apps (Android `com.dajver.one_hd_movies`,
 iOS/macOS `com.dajver.oneHdMovies`, plus a web app used by Windows), so it
 installs next to the native apps while reading/writing the same
-`users/{uid}/…` data. Config: `lib/firebase_options.dart`,
-`android/app/google-services.json`, `{ios,macos}/Runner/GoogleService-Info.plist`
-(regenerate with `flutterfire configure --project=hd-movies-df708`).
+`users/{uid}/…` data.
+
+**The Firebase config files are not in the repo** (they contain API keys):
+`lib/firebase_options.dart`, `android/app/google-services.json`,
+`{ios,macos}/Runner/GoogleService-Info.plist`. After cloning, generate them
+(needs access to the Firebase project):
+
+```bash
+dart pub global activate flutterfire_cli
+firebase login
+flutterfire configure --project=hd-movies-df708 --platforms=android,ios,macos,windows \
+  --android-package-name=com.dajver.one_hd_movies \
+  --ios-bundle-id=com.dajver.oneHdMovies --macos-bundle-id=com.dajver.oneHdMovies --yes
+```
+
+The app won't compile without `lib/firebase_options.dart`.
 
 - **Sync rules** (`data/repositories/cloud_sync_repository.dart`) are a port of
   iOS `FirebaseSyncService` and must stay identical: soft deletes
