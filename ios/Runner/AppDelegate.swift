@@ -125,6 +125,14 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
     pendingStart?(true)
     pendingStart = nil
     channel?.invokeMethod("pipChanged", arguments: true)
+    // Like the native app (`AppCollapse`): the floating window replaces the
+    // app, so go to the home screen — only when PiP was started from inside
+    // the app. iOS brings the app back by itself when PiP is expanded.
+    // There's no public API for this: `suspend` is private (App Store review
+    // risk, same as the native iOS app).
+    if UIApplication.shared.applicationState == .active {
+      UIApplication.shared.perform(NSSelectorFromString("suspend"))
+    }
   }
 
   func pictureInPictureController(_ controller: AVPictureInPictureController,

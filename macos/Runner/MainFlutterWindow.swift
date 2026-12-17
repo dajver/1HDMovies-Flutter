@@ -20,6 +20,12 @@ class MainFlutterWindow: NSWindow {
 /// on iOS: media_kit's current stream (URL + headers), position and speed move
 /// to a native AVPlayer shown in the system PiP window; when PiP ends the
 /// position / playing state go back to Dart ("pipStopped").
+///
+/// Like the native app (`AppCollapse`), the floating window replaces the app:
+/// starting PiP minimises the main window (hides the app when it's full
+/// screen, which can't be minimised); expanding PiP brings it back before the
+/// video animates into it; closing PiP with its ✕ brings it back too and
+/// carries on playing in the main window.
 final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
   static let shared = PipBridge()
 
@@ -30,6 +36,13 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
   private var pip: AVPictureInPictureController?
   private var possibleObservation: NSKeyValueObservation?
   private var pendingStart: FlutterResult?
+
+  /// We minimised / hid the app for the current PiP session.
+  private var collapsed = false
+  private var hidApp = false
+  /// PiP is ending by expanding back into the app (or the app stopped it),
+  /// as opposed to the floating window's ✕.
+  private var restoring = false
 
   func attach(messenger: FlutterBinaryMessenger, host: NSView) {
     self.host = host
@@ -53,6 +66,7 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
             rate: Float(args["rate"] as? Double ?? 1),
             result: result)
     case "stop":
+      restoring = true
       pip?.stopPictureInPicture()
       result(nil)
     default:
@@ -111,7 +125,33 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
   func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
     pendingStart?(true)
     pendingStart = nil
+    restoring = false
+    collapse()
     channel?.invokeMethod("pipChanged", arguments: true)
+  }
+
+  /// Gets the app out of the way of the floating window.
+  private func collapse() {
+    guard let window = host?.window, window.isVisible else { return }
+    if window.styleMask.contains(.fullScreen) {
+      NSApp.hide(nil)
+      hidApp = true
+    } else {
+      window.miniaturize(nil)
+    }
+    collapsed = true
+  }
+
+  private func reopen() {
+    guard collapsed else { return }
+    collapsed = false
+    if hidApp {
+      NSApp.unhide(nil)
+      hidApp = false
+    }
+    host?.window?.deminiaturize(nil)
+    NSApp.activate(ignoringOtherApps: true)
+    host?.window?.makeKeyAndOrderFront(nil)
   }
 
   func pictureInPictureController(_ controller: AVPictureInPictureController,
@@ -123,15 +163,21 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
 
   func pictureInPictureController(_ controller: AVPictureInPictureController,
                                   restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
-    // Bring the app back to the front when the PiP window is expanded.
-    NSApp.activate(ignoringOtherApps: true)
-    host?.window?.makeKeyAndOrderFront(nil)
+    // Bring the window back before the video animates into it.
+    restoring = true
+    reopen()
     completionHandler(true)
   }
 
   func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
     let seconds = player?.currentTime().seconds ?? 0
-    let playing = (player?.rate ?? 0) > 0
+    // The floating window's ✕ pauses playback and would leave the app
+    // minimised: bring it back and carry on playing in the main window.
+    let closedFromPiPWindow = !restoring
+    let wasCollapsed = collapsed
+    reopen()
+    let playing = (closedFromPiPWindow && wasCollapsed) || (player?.rate ?? 0) > 0
+    restoring = false
     channel?.invokeMethod("pipStopped", arguments: ["position": seconds.isFinite ? seconds : 0, "playing": playing])
     channel?.invokeMethod("pipChanged", arguments: false)
     cleanup()
