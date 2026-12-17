@@ -6,15 +6,16 @@ import 'package:one_hd_movies/presentation/dashboard/dashboard_view_model.dart';
 import 'fakes.dart';
 
 void main() {
-  test('splits home rows into Top Movies / Top TV Shows, de-duplicated', () async {
+  test('home page feeds the carousel and New Releases; catalogues feed Movies / TV Shows', () async {
     final catalog = FakeCatalog()
-      ..homeContent = HomeContent(featured: const [], sections: [
-        ('Latest Movies', [movie('a'), movie('b')]),
-        ('Latest TV Series', [movie('s', type: MediaType.tvShow)]),
-        ('Top Rated', [movie('a')]), // duplicate of a row above
-      ])
+      ..homeContent = const HomeContent(featured: [
+        FeaturedItem(name: 'Hero', backdrop: 'b.jpg', link: 'https://1hd.one/movie/hero/', info: 'HD · Movie · 2026', description: ''),
+      ], sections: [])
       ..pages[ListingSource.movies] = [
         [movie('m1')],
+      ]
+      ..pages[ListingSource.tvShows] = [
+        [movie('s1', type: MediaType.tvShow)],
       ];
     final c = await makeContainer(catalog: catalog);
     c.read(dashboardViewModelProvider);
@@ -22,9 +23,10 @@ void main() {
 
     final s = c.read(dashboardViewModelProvider);
     expect(s.homeLoading, isFalse);
-    expect(s.topMovies.map((m) => m.name), ['Title a', 'Title b']);
-    expect(s.topTvShows.map((m) => m.name), ['Title s']);
+    expect(s.featured.single.name, 'Hero');
+    expect(s.newReleases.single.quality, 'HD');
     expect(s.movies.single.name, 'Title m1');
+    expect(s.tvShows.single.name, 'Title s1');
   });
 
   test('one broken genre page does not blank the others', () async {

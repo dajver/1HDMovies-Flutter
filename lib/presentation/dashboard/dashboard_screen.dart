@@ -51,12 +51,6 @@ class DashboardScreen extends ConsumerWidget {
                     ),
                   if (ref.watch(continueWatchingProvider).isNotEmpty) const ContinueWatchingRow(),
                   MovieRow(title: 'New Releases', movies: s.newReleases),
-                  if (s.homeLoading && s.top.isEmpty)
-                    const Padding(padding: EdgeInsets.all(16), child: Center(child: Spinner()))
-                  else ...[
-                    MovieRow(title: 'Top Movies', movies: s.topMovies),
-                    MovieRow(title: 'Top TV Shows', movies: s.topTvShows),
-                  ],
                   MovieRow(
                     title: 'Movies',
                     movies: s.movies,
