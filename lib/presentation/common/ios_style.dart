@@ -49,20 +49,25 @@ class IosAction {
 void showIosActions(BuildContext context, {String? title, required List<IosAction> actions}) {
   showCupertinoModalPopup<void>(
     context: context,
-    builder: (ctx) => CupertinoActionSheet(
-      title: title == null ? null : Text(title),
-      actions: [
-        for (final a in actions)
-          CupertinoActionSheetAction(
-            isDestructiveAction: a.destructive,
-            onPressed: () {
-              Navigator.pop(ctx);
-              a.onTap();
-            },
-            child: Text(a.label),
-          ),
-      ],
-      cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+    // Normal actions take the theme's primary colour (our red); like an iOS
+    // context menu they should be white — only destructive ones are red.
+    builder: (ctx) => CupertinoTheme(
+      data: CupertinoTheme.of(ctx).copyWith(primaryColor: Colors.white),
+      child: CupertinoActionSheet(
+        title: title == null ? null : Text(title),
+        actions: [
+          for (final a in actions)
+            CupertinoActionSheetAction(
+              isDestructiveAction: a.destructive,
+              onPressed: () {
+                Navigator.pop(ctx);
+                a.onTap();
+              },
+              child: Text(a.label),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+      ),
     ),
   );
 }
