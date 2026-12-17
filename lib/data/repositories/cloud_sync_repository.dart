@@ -34,7 +34,9 @@ class CloudSyncRepository {
   /// Local record → cloud fields (without `deleted` / `updatedAt`).
   static Map<String, Object?> toCloud(SyncCollection c, SyncedRecord r) => switch (c) {
         SyncCollection.favorites => {...r.data, c.keyField: r.key, 'addedAt': Timestamp.fromDate(r.date)},
-        SyncCollection.watchedEpisodes => {c.keyField: r.key, 'watchedAt': Timestamp.fromDate(r.date)},
+        SyncCollection.watched ||
+        SyncCollection.watchedEpisodes =>
+          {c.keyField: r.key, 'watchedAt': Timestamp.fromDate(r.date)},
         SyncCollection.playbackProgress => {...r.data, c.keyField: r.key},
       };
 

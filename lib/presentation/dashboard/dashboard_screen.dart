@@ -6,6 +6,8 @@ import '../../domain/catalog.dart';
 import '../common/ios_style.dart';
 import '../common/movie_widgets.dart';
 import '../common/navigation.dart';
+import '../continue_watching/continue_watching_row.dart';
+import '../continue_watching/continue_watching_view_model.dart';
 import 'dashboard_view_model.dart';
 import 'featured_carousel.dart';
 
@@ -47,6 +49,7 @@ class DashboardScreen extends ConsumerWidget {
                       items: s.featured,
                       onTap: (f) => AppRoutes.watch(context, title: f.name, url: f.link, thumbnail: f.backdrop),
                     ),
+                  if (ref.watch(continueWatchingProvider).isNotEmpty) const ContinueWatchingRow(),
                   MovieRow(title: 'New Releases', movies: s.newReleases),
                   if (s.homeLoading && s.top.isEmpty)
                     const Padding(padding: EdgeInsets.all(16), child: Center(child: Spinner()))

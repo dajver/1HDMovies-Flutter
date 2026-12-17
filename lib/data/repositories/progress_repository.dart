@@ -17,20 +17,33 @@ class ProgressRepository {
   final Map<String, DateTime> _lastUpload = {};
 
   // Same constants as iOS PlaybackProgressRepository.
+  static const minResume = Duration(seconds: 5);
   static const endTail = Duration(seconds: 15);
   static const finishedFraction = 0.85;
   static const cloudUploadInterval = Duration(seconds: 15);
 
   /// Where to resume, or null if there's nothing worth resuming (unknown,
-  /// in the last 15 s, or past 85% — treated as finished).
+  /// under 5 s, in the last 15 s, or past 85% — treated as finished).
   Duration? position(String link) {
     final r = store[link];
-    if (r == null) return null;
-    final pos = (r.data['position'] as num?)?.toDouble() ?? 0;
+    if (r == null || !_isResumable(r)) return null;
+    return Duration(milliseconds: (_pos(r) * 1000).round());
+  }
+
+  /// Partially watched movies (they carry title / poster), newest first.
+  List<SyncedRecord> inProgressMovies() => store.records.values
+      .where((r) => r.data['contentType'] == 'Movie' && ((r.data['title'] as String?) ?? '').isNotEmpty && _isResumable(r))
+      .toList()
+    ..sort((a, b) => b.date.compareTo(a.date));
+
+  static double _pos(SyncedRecord r) => (r.data['position'] as num?)?.toDouble() ?? 0;
+
+  static bool _isResumable(SyncedRecord r) {
+    final pos = _pos(r);
     final dur = (r.data['duration'] as num?)?.toDouble() ?? 0;
-    if (pos <= 0) return null;
-    if (dur > 0 && (pos >= dur - endTail.inSeconds || pos >= dur * finishedFraction)) return null;
-    return Duration(milliseconds: (pos * 1000).round());
+    if (pos < minResume.inSeconds) return false;
+    if (dur > 0 && (pos >= dur - endTail.inSeconds || pos >= dur * finishedFraction)) return false;
+    return true;
   }
 
   /// Saves locally every call; uploads at most every [cloudUploadInterval]

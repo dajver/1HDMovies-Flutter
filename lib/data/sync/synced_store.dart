@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,6 +38,10 @@ class SyncedStore {
   final String name;
   final Map<String, SyncedRecord> _records = {};
   final Map<String, DateTime> _tombstones = {};
+  final _changes = StreamController<void>.broadcast();
+
+  /// Fires after every local mutation (including ones applied by a sync).
+  Stream<void> get changes => _changes.stream;
 
   String get _recordsKey => 'sync.$name.records';
   String get _tombstonesKey => 'sync.$name.tombstones';
@@ -102,6 +107,7 @@ class SyncedStore {
   }
 
   Future<void> _save() async {
+    _changes.add(null);
     await _prefs.setString(_recordsKey, jsonEncode(_records.values.map((r) => r.toJson()).toList()));
     await _prefs.setString(
       _tombstonesKey,

@@ -2,6 +2,8 @@
 /// (`users/{uid}/<name>`). Must stay identical to iOS `SyncCollection`.
 enum SyncCollection {
   favorites('favorites', keyField: 'linkToDetails', legacyDateField: 'addedAt'),
+  /// Show-level "watched" (a whole show is done; it lives in the Watched screen).
+  watched('watched', keyField: 'linkToDetails', legacyDateField: 'watchedAt'),
   watchedEpisodes('watchedEpisodes', keyField: 'episodeLink', legacyDateField: 'watchedAt'),
   playbackProgress('playbackProgress', keyField: 'contentLink', legacyDateField: 'updatedAt');
 

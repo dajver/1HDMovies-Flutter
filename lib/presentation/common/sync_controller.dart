@@ -35,6 +35,7 @@ class SyncController extends Notifier<SyncStatus> {
     try {
       await cloud.syncAll({
         SyncCollection.favorites: ref.read(favoritesRepositoryProvider).store,
+        SyncCollection.watched: ref.read(watchedShowsRepositoryProvider).store,
         SyncCollection.watchedEpisodes: ref.read(watchedRepositoryProvider).store,
         SyncCollection.playbackProgress: ref.read(progressRepositoryProvider).store,
       });
@@ -47,6 +48,7 @@ class SyncController extends Notifier<SyncStatus> {
     await ref.read(sharedPreferencesProvider).setInt(_lastSyncKey, now.millisecondsSinceEpoch);
     ref.read(favoritesProvider.notifier).reload();
     ref.read(watchedProvider.notifier).reload();
+    ref.read(watchedShowsProvider.notifier).reload();
     state = SyncStatus(lastSync: now, error: error);
   }
 

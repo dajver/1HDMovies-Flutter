@@ -25,6 +25,26 @@ class FavoritesRepository {
 
   bool contains(String link) => store.contains(link);
 
+  /// Favorited TV shows with their stored episode lists (seasons flattened).
+  List<FavoriteShow> shows() => [
+        for (final r in store.records.values)
+          if (r.data['type'] == 'TV Show' || r.key.contains('/series/'))
+            FavoriteShow(
+              link: r.key,
+              name: (r.data['name'] as String?) ?? '',
+              thumbnail: (r.data['thumbnail'] as String?) ?? '',
+              episodes: [
+                for (final s in (r.data['seasonsList'] as List?) ?? const [])
+                  for (final e in ((s as Map)['episodes'] as List?) ?? const [])
+                    Episode(
+                      number: ((e as Map)['episodeNumber'] as String?) ?? '',
+                      name: (e['episodeName'] as String?) ?? '',
+                      link: (e['link'] as String?) ?? '',
+                    ),
+              ],
+            ),
+      ];
+
   Future<void> add(MovieDetails d) async {
     // Re-adding must stamp a fresh date so it beats an older deletion.
     final record = SyncedRecord(d.link, DateTime.now(), documentFor(d));
@@ -104,4 +124,12 @@ class FavoritesRepository {
     } catch (_) {}
     prefs.remove('favorites');
   }
+}
+
+class FavoriteShow {
+  final String link;
+  final String name;
+  final String thumbnail;
+  final List<Episode> episodes;
+  const FavoriteShow({required this.link, required this.name, required this.thumbnail, required this.episodes});
 }

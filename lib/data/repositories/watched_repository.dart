@@ -18,6 +18,9 @@ class WatchedRepository {
 
   Set<String> load() => store.records.keys.toSet();
 
+  /// When each episode was marked watched (orders Continue Watching).
+  Map<String, DateTime> watchedDates() => store.records.map((k, r) => MapEntry(k, r.date));
+
   Future<void> markWatched(String link) async {
     if (store.contains(link)) return;
     final record = SyncedRecord(link, DateTime.now());

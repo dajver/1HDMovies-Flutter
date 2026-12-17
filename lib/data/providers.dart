@@ -12,6 +12,7 @@ import 'repositories/search_history_repository.dart';
 import 'repositories/stream_repository.dart';
 import 'repositories/title_repository.dart';
 import 'repositories/watched_repository.dart';
+import 'repositories/watched_shows_repository.dart';
 
 /// Dependency graph. Override any of these in tests (or `main`) to swap an
 /// implementation — e.g. a fake [CatalogRepository] in a view-model test.
@@ -50,5 +51,15 @@ final watchedRepositoryProvider = Provider(
 final progressRepositoryProvider = Provider(
   (ref) => ProgressRepository(ref.watch(sharedPreferencesProvider), ref.watch(cloudSyncRepositoryProvider)),
 );
+final watchedShowsRepositoryProvider = Provider(
+  (ref) => WatchedShowsRepository(ref.watch(sharedPreferencesProvider), ref.watch(cloudSyncRepositoryProvider)),
+);
+
+/// Ticks whenever resume points change (player saves, clears, syncs), so
+/// screens derived from them — Continue Watching — recompute.
+final progressChangesProvider = StreamProvider<int>((ref) {
+  var revision = 0;
+  return ref.watch(progressRepositoryProvider).store.changes.map((_) => ++revision);
+});
 final searchHistoryRepositoryProvider =
     Provider((ref) => SearchHistoryRepository(ref.watch(sharedPreferencesProvider)));

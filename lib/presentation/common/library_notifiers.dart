@@ -48,6 +48,26 @@ class WatchedNotifier extends Notifier<Set<String>> {
 
 final watchedProvider = NotifierProvider<WatchedNotifier, Set<String>>(WatchedNotifier.new);
 
+/// Show-level "watched" (whole show done).
+class WatchedShowsNotifier extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => ref.watch(watchedShowsRepositoryProvider).load();
+
+  Future<void> markWatched(String showLink) async {
+    state = {...state, showLink};
+    await ref.read(watchedShowsRepositoryProvider).markWatched(showLink);
+  }
+
+  Future<void> removeWatched(String showLink) async {
+    state = {...state}..remove(showLink);
+    await ref.read(watchedShowsRepositoryProvider).removeWatched(showLink);
+  }
+
+  void reload() => state = ref.read(watchedShowsRepositoryProvider).load();
+}
+
+final watchedShowsProvider = NotifierProvider<WatchedShowsNotifier, Set<String>>(WatchedShowsNotifier.new);
+
 /// Recent searches (max 20, newest first). Saving drops shorter prefixes of the
 /// query ("aven" → "avengers").
 class SearchHistoryNotifier extends Notifier<List<String>> {
