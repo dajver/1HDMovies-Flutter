@@ -217,12 +217,20 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _progress = ref.read(progressRepositoryProvider);
     subtitleStyle = ref.read(settingsRepositoryProvider).subtitleStyle();
     _pip = ref.read(pipServiceProvider);
+    // iOS / macOS: the native PiP player ended — continue here from its position.
+    final handBack = _pip.handBacks.listen((b) async {
+      final p = _player;
+      if (p == null) return;
+      await p.seek(b.position);
+      if (b.playing) await p.play();
+    });
     _pip.isSupported().then((v) {
       if (!ref.mounted || !v) return;
       _pipSupported = true;
       state = state.copyWith(); // rebuild so the PiP button appears
     });
     ref.onDispose(() {
+      handBack.cancel();
       _pip.setAutoEnter(false);
       _cancelDetection();
       _releasePlayer();
@@ -432,6 +440,8 @@ class PlayerViewModel extends Notifier<PlayerState> {
   }) async {
     final player = Player();
     _player = player;
+    _streamUrl = streamUrl;
+    _streamHeaders = headers;
     _video = VideoController(player);
     final link = contentLink;
     _lastLink = link;
@@ -535,10 +545,27 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _pip.setAutoEnter(playing, width: player.state.width, height: player.state.height);
   }
 
-  /// The PiP button.
+  /// The stream playing now (for the iOS / macOS PiP hand-off).
+  String? _streamUrl;
+  Map<String, String> _streamHeaders = const {};
+
+  /// The PiP button. iOS / macOS: media_kit pauses and a native player takes
+  /// over in the PiP window; on failure playback simply continues here.
   Future<void> enterPip() async {
     final p = _player;
-    await _pip.enter(width: p?.state.width, height: p?.state.height);
+    if (p == null) return;
+    if (!PipService.isHandOff) {
+      await _pip.enter(width: p.state.width, height: p.state.height);
+      return;
+    }
+    final url = _streamUrl;
+    if (url == null) return;
+    final wasPlaying = p.state.playing;
+    await p.pause();
+    final ok = await _pip.enter(
+      source: PipSource(url: url, headers: _streamHeaders, position: p.state.position, rate: _speed),
+    );
+    if (!ok && wasPlaying) await p.play();
   }
 
   Future<void> _releasePlayer() async {

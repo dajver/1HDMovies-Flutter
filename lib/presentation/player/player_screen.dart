@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../core/site_domain.dart';
+import '../../data/platform/pip_service.dart';
 import '../../data/providers.dart';
 import '../common/ios_style.dart';
 import '../common/subtitle_text.dart';
@@ -50,7 +51,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     // In the PiP window: just the picture — no controls, overlays or detector UI.
     final inPip = ref.watch(inPipProvider).value ?? false;
     if (inPip && video != null) {
-      return Scaffold(backgroundColor: Colors.black, body: _VideoView(video: video, state: s, vm: vm, controls: false));
+      return Scaffold(
+        backgroundColor: Colors.black,
+        // Android: this screen *is* the PiP window. iOS / macOS: a native player
+        // is in the PiP window; show AVKit's usual placeholder here.
+        body: PipService.isHandOff
+            ? Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.picture_in_picture_alt_rounded, size: 56, color: Colors.white38),
+                  const SizedBox(height: 12),
+                  Text('Playing in Picture in Picture', style: Ios.body.copyWith(color: Colors.white54)),
+                ]),
+              )
+            : _VideoView(video: video, state: s, vm: vm, controls: false),
+      );
     }
 
     return Scaffold(

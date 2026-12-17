@@ -1,3 +1,4 @@
+import AVKit
 import Flutter
 import UIKit
 
@@ -12,5 +13,137 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "OneHdPip") {
+      PipBridge.shared.attach(messenger: registrar.messenger())
+    }
+  }
+}
+
+/// Picture in Picture for the player (channel "onehd/pip").
+///
+/// AVKit's PiP only works with AVPlayer, and the app plays through media_kit,
+/// so PiP is a hand-off: Dart passes the current stream (URL + the Referer /
+/// Origin / UA headers, same as the native iOS app's AVURLAsset), position and
+/// speed; a native AVPlayer on a tiny AVPlayerLayer continues from there in
+/// the PiP window. When PiP ends, the final position / playing state go back
+/// to Dart ("pipStopped") so media_kit resumes in the app.
+final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
+  static let shared = PipBridge()
+
+  private var channel: FlutterMethodChannel?
+  private var player: AVPlayer?
+  private var hostView: UIView?
+  private var pip: AVPictureInPictureController?
+  private var possibleObservation: NSKeyValueObservation?
+  private var pendingStart: FlutterResult?
+
+  func attach(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "onehd/pip", binaryMessenger: messenger)
+    channel.setMethodCallHandler { [weak self] call, result in self?.handle(call, result) }
+    self.channel = channel
+  }
+
+  private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
+    switch call.method {
+    case "isSupported":
+      result(AVPictureInPictureController.isPictureInPictureSupported())
+    case "start":
+      guard let args = call.arguments as? [String: Any],
+            let urlString = args["url"] as? String, let url = URL(string: urlString) else {
+        result(false); return
+      }
+      start(url: url,
+            headers: args["headers"] as? [String: String] ?? [:],
+            position: args["position"] as? Double ?? 0,
+            rate: Float(args["rate"] as? Double ?? 1),
+            result: result)
+    case "stop":
+      pip?.stopPictureInPicture()
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func start(url: URL, headers: [String: String], position: Double, rate: Float, result: @escaping FlutterResult) {
+    cleanup()
+    try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+    try? AVAudioSession.sharedInstance().setActive(true)
+
+    guard let window = UIApplication.shared.connectedScenes
+      .compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first,
+      let root = window.rootViewController?.view else { result(false); return }
+
+    let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
+    let player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+    // The layer must live in the window for PiP; 2×2 pt in a corner is enough.
+    let host = UIView(frame: CGRect(x: 0, y: 0, width: 2, height: 2))
+    host.isUserInteractionEnabled = false
+    let layer = AVPlayerLayer(player: player)
+    layer.frame = host.bounds
+    host.layer.addSublayer(layer)
+    root.addSubview(host)
+
+    guard let pip = AVPictureInPictureController(playerLayer: layer) else {
+      host.removeFromSuperview(); result(false); return
+    }
+    pip.delegate = self
+    self.player = player
+    self.hostView = host
+    self.pip = pip
+    self.pendingStart = result
+
+    player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+    player.playImmediately(atRate: rate)
+
+    possibleObservation = pip.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] controller, _ in
+      guard controller.isPictureInPicturePossible else { return }
+      self?.possibleObservation = nil
+      DispatchQueue.main.async { controller.startPictureInPicture() }
+    }
+    // Never hang the Dart side if the stream can't load.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+      guard let self, let pending = self.pendingStart else { return }
+      self.pendingStart = nil
+      pending(false)
+      self.cleanup()
+    }
+  }
+
+  private func cleanup() {
+    possibleObservation = nil
+    player?.pause()
+    player = nil
+    pip = nil
+    hostView?.removeFromSuperview()
+    hostView = nil
+  }
+
+  // MARK: AVPictureInPictureControllerDelegate
+
+  func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
+    pendingStart?(true)
+    pendingStart = nil
+    channel?.invokeMethod("pipChanged", arguments: true)
+  }
+
+  func pictureInPictureController(_ controller: AVPictureInPictureController,
+                                  failedToStartPictureInPictureWithError error: Error) {
+    pendingStart?(false)
+    pendingStart = nil
+    cleanup()
+  }
+
+  func pictureInPictureController(_ controller: AVPictureInPictureController,
+                                  restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
+    completionHandler(true)
+  }
+
+  func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
+    let seconds = player?.currentTime().seconds ?? 0
+    let playing = (player?.rate ?? 0) > 0
+    channel?.invokeMethod("pipStopped", arguments: ["position": seconds.isFinite ? seconds : 0, "playing": playing])
+    channel?.invokeMethod("pipChanged", arguments: false)
+    cleanup()
   }
 }
