@@ -10,20 +10,30 @@ every platform. Shared tokens and widgets live in `lib/presentation/common/ios_s
 details layout.
 
 ## Features
-- Home: featured carousel, Latest Movies / Latest TV Series / Top Rated, genre rows
-- Paginated catalogue (Movies, TV Shows, any genre / actor / country / production)
+- Dashboard: featured carousel, Continue Watching, New Releases, Movies,
+  TV Shows and genre rows; bell with new-episode notifications
+- Catalogues (Movies, TV Shows with genre / country / year / sort filters;
+  any genre / actor / country / production / year)
 - Search (live, debounced) with recent searches
-- Details with clickable tags, trailer (YouTube search), seasons and episodes;
-  episodes are marked watched after 5 minutes of playback
-- Favorites (stored locally)
-- Playback: server list, automatic fallback to the next server, subtitles,
-  previous / next episode, auto-advance, resume where you stopped
+- Details: clickable tags, trailer (YouTube search), seasons and episodes,
+  favorite / watched toggles; long-press episodes or seasons to mark watched
+- Favorites and a Watched screen; a favorite's episode list refreshes when
+  its page is opened
+- Continue Watching: next / resumed episode of started shows, half-watched
+  movies (long-press: open or remove)
+- New-episode notifications for favorited shows (checked every 6 h); a show
+  marked watched comes back when a new season arrives
+- Player (iOS-style controls): server list with automatic fallback,
+  subtitles (styled in Settings), speed, Ukrainian dub (UAFLIX) + Audio
+  picker, ±10 s buttons and double-tap seeking, previous / next episode,
+  auto-advance, resume, episodes marked watched after 5 minutes
+- Google and Apple sign-in + cloud sync of favorites, watched marks, resume
+  points, episode snapshots and notifications — shared with the native iOS /
+  Android apps (see below)
+- Site-domain resilience: follows domain moves (incl. redirects), returns from
+  fallback mirrors, re-keys saved links locally and in the cloud
 
-- Google and Apple sign-in + cloud sync of favorites, watched episodes and
-  resume points — shared with the native iOS / Android apps (see below)
-
-Not ported (iOS-only for now): Continue Watching, show-level Watched screen,
-notifications, Ukrainian dubs, subtitle styling, PiP.
+Not ported yet: Picture in Picture.
 
 ## Architecture (MVVM + repositories, Riverpod)
 
