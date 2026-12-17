@@ -228,6 +228,14 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
             height: 44,
             child: Stack(children: [
               Positioned(left: 8, top: 0, bottom: 0, child: _icon(CupertinoIcons.xmark, 18, widget.onClose, tooltip: 'Close')),
+              // PiP on the trailing side, like iOS.
+              if (vm.pipSupported)
+                Positioned(
+                  right: 8,
+                  top: 0,
+                  bottom: 0,
+                  child: _icon(Icons.picture_in_picture_alt_rounded, 20, vm.enterPip, tooltip: 'Picture in Picture'),
+                ),
               Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 60),

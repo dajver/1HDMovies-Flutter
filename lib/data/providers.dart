@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'network/html_client.dart';
+import 'platform/pip_service.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/catalog_repository.dart';
 import 'repositories/dub_repository.dart';
@@ -30,6 +31,15 @@ final htmlClientProvider = Provider<HtmlClient>((ref) {
   final client = HtmlClient();
   ref.onDispose(client.close);
   return client;
+});
+
+// Platform
+final pipServiceProvider = Provider((ref) => PipService());
+
+/// Whether the app is in the Picture-in-Picture window right now.
+final inPipProvider = StreamProvider<bool>((ref) {
+  final pip = ref.watch(pipServiceProvider);
+  return pip.changes;
 });
 
 // Site (remote)

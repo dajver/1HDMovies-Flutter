@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../core/site_domain.dart';
+import '../../data/providers.dart';
 import '../common/ios_style.dart';
 import '../common/subtitle_text.dart';
 import 'player_controls.dart';
@@ -46,6 +47,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final s = ref.watch(provider);
     final vm = ref.read(provider.notifier);
     final video = vm.video;
+    // In the PiP window: just the picture — no controls, overlays or detector UI.
+    final inPip = ref.watch(inPipProvider).value ?? false;
+    if (inPip && video != null) {
+      return Scaffold(backgroundColor: Colors.black, body: _VideoView(video: video, state: s, vm: vm, controls: false));
+    }
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -89,7 +95,8 @@ class _VideoView extends StatelessWidget {
   final VideoController video;
   final PlayerState state;
   final PlayerViewModel vm;
-  const _VideoView({required this.video, required this.state, required this.vm});
+  final bool controls;
+  const _VideoView({required this.video, required this.state, required this.vm, this.controls = true});
 
   @override
   Widget build(BuildContext context) {
@@ -107,9 +114,10 @@ class _VideoView extends StatelessWidget {
             ),
           ),
         ),
-        Positioned.fill(
-          child: IosPlayerControls(state: state, vm: vm, onClose: () => Navigator.of(context).maybePop()),
-        ),
+        if (controls)
+          Positioned.fill(
+            child: IosPlayerControls(state: state, vm: vm, onClose: () => Navigator.of(context).maybePop()),
+          ),
       ],
     );
   }

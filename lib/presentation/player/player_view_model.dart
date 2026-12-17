@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../core/site_domain.dart';
+import '../../data/platform/pip_service.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/progress_repository.dart';
 import '../../data/repositories/watched_repository.dart';
@@ -148,6 +149,12 @@ class PlayerViewModel extends Notifier<PlayerState> {
   /// Read once when the player opens (like iOS); edits apply to the next one.
   late SubtitleStyle subtitleStyle;
 
+  late PipService _pip;
+  bool _pipSupported = false;
+
+  /// Shows the PiP button (once the platform has confirmed support).
+  bool get pipSupported => _pipSupported;
+
   // Playback resources.
   Player? _player;
   VideoController? _video;
@@ -209,7 +216,14 @@ class PlayerViewModel extends Notifier<PlayerState> {
   PlayerState build() {
     _progress = ref.read(progressRepositoryProvider);
     subtitleStyle = ref.read(settingsRepositoryProvider).subtitleStyle();
+    _pip = ref.read(pipServiceProvider);
+    _pip.isSupported().then((v) {
+      if (!ref.mounted || !v) return;
+      _pipSupported = true;
+      state = state.copyWith(); // rebuild so the PiP button appears
+    });
     ref.onDispose(() {
+      _pip.setAutoEnter(false);
       _cancelDetection();
       _releasePlayer();
     });
@@ -460,6 +474,9 @@ class PlayerViewModel extends Notifier<PlayerState> {
       player.stream.position.listen((pos) {
         if (pos >= WatchedRepository.threshold) ref.read(watchedProvider.notifier).markWatched(link);
       }),
+      // While playing, leaving the app goes to PiP with the video's aspect ratio.
+      player.stream.playing.listen((playing) => _updateAutoPip(player, playing)),
+      player.stream.width.listen((_) => _updateAutoPip(player, player.state.playing)),
       player.stream.completed.listen((done) {
         if (done && hasNext) goToEpisode(state.episodeIndex + 1);
       }),
@@ -507,7 +524,19 @@ class PlayerViewModel extends Notifier<PlayerState> {
     );
   }
 
+  void _updateAutoPip(Player player, bool playing) {
+    if (!_pipSupported || _player != player) return;
+    _pip.setAutoEnter(playing, width: player.state.width, height: player.state.height);
+  }
+
+  /// The PiP button.
+  Future<void> enterPip() async {
+    final p = _player;
+    await _pip.enter(width: p?.state.width, height: p?.state.height);
+  }
+
   Future<void> _releasePlayer() async {
+    _pip.setAutoEnter(false);
     _saveProgress(force: true);
     _progressTimer?.cancel();
     _progressTimer = null;
