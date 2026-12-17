@@ -28,8 +28,12 @@ class Ios {
 
   static double cardWidth(BuildContext c) => isRegular(c) ? 180 : 140;
   static double cardHeight(BuildContext c) => isRegular(c) ? 260 : 200;
-  static double gridCardHeight(BuildContext c) => isRegular(c) ? 220 : 160;
-  static int gridColumns(BuildContext c) => isRegular(c) ? 6 : 3;
+  /// Poster grids (Favorites, Search, catalogues) use fixed-size cards so they
+  /// don't stretch when the window resizes — the column count adapts instead.
+  /// Wide: same size as dashboard cards. Narrow: fits 3 columns on a phone.
+  static double gridCardWidth(BuildContext c) => isRegular(c) ? 180 : 112;
+  static double gridCardHeight(BuildContext c) => isRegular(c) ? 260 : 160;
+  static double gridSpacing(BuildContext c) => isRegular(c) ? 16 : 12;
 
   /// Room under a poster for the 4pt gap + two caption lines + one caption2
   /// line, scaled with the user's text size (Dynamic Type / font scale).

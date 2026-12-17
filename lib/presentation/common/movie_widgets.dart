@@ -159,16 +159,30 @@ class PosterGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final w = Ios.gridCardWidth(context);
     final h = Ios.gridCardHeight(context);
+    final gap = Ios.gridSpacing(context);
+    return LayoutBuilder(builder: (context, constraints) {
+      // As many fixed-width columns as fit; the leftover goes to the right edge
+      // so cards keep their size (and left alignment) while the window resizes.
+      const side = 16.0;
+      final columns = ((constraints.maxWidth - 2 * side + gap) / (w + gap)).floor().clamp(1, 100);
+      final rightPad = constraints.maxWidth - side - (columns * w + (columns - 1) * gap);
+      return _grid(context, columns: columns, height: h, gap: gap, padding: EdgeInsets.fromLTRB(side, 16, rightPad.clamp(side, double.infinity), 16));
+    });
+  }
+
+  Widget _grid(BuildContext context, {required int columns, required double height, required double gap, required EdgeInsets padding}) {
+    final h = height;
     return CustomScrollView(
       controller: controller,
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.all(16),
+          padding: padding,
           sliver: SliverGrid(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: Ios.gridColumns(context),
-              crossAxisSpacing: 12,
+              crossAxisCount: columns,
+              crossAxisSpacing: gap,
               mainAxisSpacing: 16,
               mainAxisExtent: h + Ios.cardTextHeight(context),
             ),
