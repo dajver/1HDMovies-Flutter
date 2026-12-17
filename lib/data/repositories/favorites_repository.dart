@@ -52,6 +52,55 @@ class FavoritesRepository {
     _cloud.upsert(SyncCollection.favorites, record);
   }
 
+  /// Opening a favorited title refreshes its stored copy from the fresh page
+  /// (iOS `refreshFavoriteIfNeeded`): name, poster and the episode list —
+  /// otherwise new episodes never reach Continue Watching — plus any field
+  /// that's still empty. Local only, and the record keeps its date (that's
+  /// its last-writer-wins key, not "last refreshed"). Returns whether it changed.
+  Future<bool> refreshIfNeeded(MovieDetails d) async {
+    final current = store[d.link];
+    if (current == null) return false;
+    final fresh = documentFor(d);
+    final data = Map<String, Object?>.of(current.data);
+    var changed = false;
+
+    void take(String key) {
+      final v = fresh[key];
+      if (v != null && v != '' && data[key] != v) {
+        data[key] = v;
+        changed = true;
+      }
+    }
+
+    take('name');
+    take('thumbnail');
+    if (d.seasons.isNotEmpty && !_sameEpisodeLinks(data['seasonsList'], fresh['seasonsList'])) {
+      data['seasonsList'] = fresh['seasonsList'];
+      changed = true;
+    }
+    for (final key in fresh.keys) {
+      if ((data[key] == null || data[key] == '') && fresh[key] != null && fresh[key] != '') {
+        data[key] = fresh[key];
+        changed = true;
+      }
+    }
+    if (changed) await store.put(SyncedRecord(current.key, current.date, data));
+    return changed;
+  }
+
+  static bool _sameEpisodeLinks(Object? a, Object? b) {
+    List<String> links(Object? seasons) => [
+          for (final s in (seasons as List?) ?? const [])
+            for (final e in ((s as Map)['episodes'] as List?) ?? const []) ((e as Map)['link'] as String?) ?? '',
+        ];
+    final la = links(a), lb = links(b);
+    if (la.length != lb.length) return false;
+    for (var i = 0; i < la.length; i++) {
+      if (la[i] != lb[i]) return false;
+    }
+    return true;
+  }
+
   Future<void> remove(String link) async {
     final at = DateTime.now();
     await store.delete(link, at);

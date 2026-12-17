@@ -32,6 +32,8 @@ class DetailsViewModel extends Notifier<DetailsState> {
       final d = await ref.read(titleRepositoryProvider).details(url);
       if (!ref.mounted) return;
       state = DetailsState(details: d, selectedSeason: landingSeason(d.seasons, ref.read(watchedProvider)));
+      // Keep a favorited title's saved copy (episode list!) current.
+      await ref.read(favoritesProvider.notifier).refreshIfNeeded(d);
     } catch (_) {
       if (ref.mounted) state = const DetailsState(error: 'Could not load details.');
     }

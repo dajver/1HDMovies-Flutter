@@ -22,6 +22,12 @@ class FavoritesNotifier extends Notifier<List<MovieItem>> {
     state = repo.load();
   }
 
+  /// Updates a favorite's stored name / poster / episodes from a freshly
+  /// loaded page (no-op if it isn't a favorite or nothing changed).
+  Future<void> refreshIfNeeded(MovieDetails details) async {
+    if (await ref.read(favoritesRepositoryProvider).refreshIfNeeded(details)) reload();
+  }
+
   /// Re-read after a sync changed the store underneath.
   void reload() => state = ref.read(favoritesRepositoryProvider).load();
 }
