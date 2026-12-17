@@ -158,12 +158,49 @@ class PlayerViewModel extends Notifier<PlayerState> {
   /// The video surface's controller while [PlayerPhase.playing].
   VideoController? get video => _video;
 
+  /// The player, for the controls to observe (position, buffering, …).
+  Player? get player => _player;
+
+  // ---- transport (driven by the controls / keyboard) ----
+
+  static const speeds = [0.5, 1.0, 1.5, 2.0];
+  double _speed = 1.0;
+  double get speed => _speed;
+
+  Future<void> togglePlay() async => _player?.playOrPause();
+
+  /// Seeks relative to now, clamped to the item.
+  Future<void> seekBy(Duration delta) async {
+    final p = _player;
+    if (p == null) return;
+    var target = p.state.position + delta;
+    if (target < Duration.zero) target = Duration.zero;
+    if (p.state.duration > Duration.zero && target > p.state.duration) target = p.state.duration;
+    await p.seek(target);
+  }
+
+  Future<void> seekTo(Duration to) async => _player?.seek(to);
+
+  /// Kept for the rest of the session's items (like iOS `currentSpeed`).
+  Future<void> setSpeed(double rate) async {
+    _speed = rate;
+    await _player?.setRate(rate);
+  }
+
   bool get isShow => args.episodes.isNotEmpty;
   String get contentLink => isShow ? args.episodes[state.episodeIndex].link : args.watchUrl;
   String get label => isShow ? '${args.title} — ${args.episodes[state.episodeIndex].label}' : args.title;
   bool get hasPrevious => isShow && state.episodeIndex > 0;
   bool get hasNext => isShow && state.episodeIndex < args.episodes.length - 1;
   bool get isDetecting => state.phase == PlayerPhase.detecting;
+  int get episodesCount => args.episodes.length;
+
+  /// Player top bar: "Episode 3 - Name" for shows, the title for movies (iOS).
+  String get barTitle {
+    if (!isShow) return args.title;
+    final e = args.episodes[state.episodeIndex];
+    return e.name.isEmpty ? e.number : '${e.number} - ${e.name}';
+  }
 
   void previousEpisode() => goToEpisode(state.episodeIndex - 1);
   void nextEpisode() => goToEpisode(state.episodeIndex + 1);
@@ -430,6 +467,7 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _progressTimer = Timer.periodic(const Duration(seconds: 10), (_) => _saveProgress());
 
     await player.open(Media(streamUrl, httpHeaders: headers));
+    if (_speed != 1.0) await player.setRate(_speed);
 
     // "Show subtitles automatically": English if there is one, else the first track.
     final tracks = state.subtitles;
