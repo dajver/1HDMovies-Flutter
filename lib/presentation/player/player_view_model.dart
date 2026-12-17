@@ -466,10 +466,16 @@ class PlayerViewModel extends Notifier<PlayerState> {
         final match = audio.where((t) => t.language != null && t.language == lang).firstOrNull;
         if (first && match != null) selectStreamAudio(match);
       }),
-      // An error before anything played means the stream is unusable.
+      // mpv also reports non-fatal errors (e.g. "no audio device" — the video
+      // still plays). Only a stream that never loaded counts as a failure:
+      // give it a moment, then fall over to the next server if it has no
+      // duration and hasn't played.
       player.stream.error.listen((e) {
         debugPrint('[player] error: $e');
-        if (_player == player && player.state.position == Duration.zero) _serverFailed('player error');
+        Future.delayed(const Duration(seconds: 3), () {
+          final dead = player.state.duration == Duration.zero && player.state.position == Duration.zero;
+          if (ref.mounted && _player == player && dead) _serverFailed('player error');
+        });
       }),
       player.stream.position.listen((pos) {
         if (pos >= WatchedRepository.threshold) ref.read(watchedProvider.notifier).markWatched(link);
