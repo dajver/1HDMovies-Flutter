@@ -33,7 +33,9 @@ details layout.
 - Site-domain resilience: follows domain moves (incl. redirects), returns from
   fallback mirrors, re-keys saved links locally and in the cloud
 
-Not ported yet: Picture in Picture.
+- Picture in Picture: Android (system PiP, automatic when leaving the app),
+  iOS / macOS (hand-off to AVKit's PiP from the PiP button), Windows (the
+  window becomes an always-on-top mini player)
 
 ## Architecture (MVVM + repositories, Riverpod)
 

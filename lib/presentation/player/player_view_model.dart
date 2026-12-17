@@ -545,6 +545,9 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _pip.setAutoEnter(playing, width: player.state.width, height: player.state.height);
   }
 
+  /// Leaves PiP (Windows mini player → full window; iOS / macOS → in-app).
+  Future<void> exitPip() => _pip.exit();
+
   /// The stream playing now (for the iOS / macOS PiP hand-off).
   String? _streamUrl;
   Map<String, String> _streamHeaders = const {};

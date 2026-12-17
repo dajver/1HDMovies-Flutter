@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'dart:ui' show PlatformDispatcher, Rect, Size;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:window_manager/window_manager.dart' as wm;
 
 /// What iOS / macOS need to continue playback natively in PiP.
 class PipSource {
@@ -24,6 +27,9 @@ class PipHandBack {
 ///   automatically when leaving the app while a video plays.
 /// - iOS / macOS: AVKit's PiP needs AVPlayer, so playback is handed off to a
 ///   native player (`PipBridge`) and handed back when PiP ends.
+/// - Windows (no system PiP): the app window itself becomes a small
+///   borderless always-on-top mini player in the bottom-right corner, and is
+///   restored exactly afterwards.
 class PipService {
   PipService() {
     if (_android || isHandOff) {
@@ -42,6 +48,12 @@ class PipService {
 
   static const _channel = MethodChannel('onehd/pip');
   static bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  /// Windows: PiP is the app window turned into a mini player (no hand-off).
+  static bool get isMiniWindow => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+  /// The window as it was before the mini player, to restore it exactly.
+  ({Rect bounds, bool maximized, bool fullScreen, Size minimumSize})? _savedWindow;
 
   /// iOS / macOS: PiP continues in a native player, not in the app window.
   static bool get isHandOff =>
@@ -66,6 +78,7 @@ class PipService {
   }
 
   Future<bool> isSupported() async {
+    if (isMiniWindow) return wm.WindowManager.instance.getCurrent() != null;
     if (!_android && !isHandOff) return false;
     return _supported ??= await _channel.invokeMethod<bool>('isSupported').catchError((_) => false) ?? false;
   }
@@ -79,6 +92,7 @@ class PipService {
   /// The player's PiP button. iOS / macOS need [source] to continue natively.
   Future<bool> enter({int? width, int? height, PipSource? source}) async {
     if (!await isSupported()) return false;
+    if (isMiniWindow) return _enterMiniWindow(width, height);
     if (_android) return await _channel.invokeMethod<bool>('enter', {'width': width, 'height': height}) ?? false;
     if (source == null) return false;
     return await _channel.invokeMethod<bool>('start', {
@@ -88,5 +102,73 @@ class PipService {
           'rate': source.rate,
         }) ??
         false;
+  }
+
+  /// Leaves PiP: restores the Windows window, or stops the iOS / macOS one.
+  Future<void> exit() async {
+    if (isMiniWindow) return _exitMiniWindow();
+    if (isHandOff) await _channel.invokeMethod('stop');
+  }
+
+  // ------------------------------------------------------ Windows mini player
+
+  static const _miniWidth = 480.0;
+  static const _margin = 24.0;
+
+  Future<bool> _enterMiniWindow(int? videoWidth, int? videoHeight) async {
+    final window = wm.WindowManager.instance.getCurrent();
+    if (window == null || _inPip) return false;
+    final minSize = window.minimumSize;
+    _savedWindow = (
+      bounds: window.bounds.toRect(),
+      maximized: window.isMaximized,
+      fullScreen: window.isFullScreen,
+      minimumSize: Size(minSize.width, minSize.height),
+    );
+    if (window.isFullScreen) window.isFullScreen = false;
+    if (window.isMaximized) window.unmaximize();
+
+    final aspect = (videoWidth != null && videoHeight != null && videoWidth > 0 && videoHeight > 0)
+        ? (videoWidth / videoHeight).clamp(0.5, 2.4)
+        : 16 / 9;
+    final size = Size(_miniWidth, _miniWidth / aspect);
+    // Bottom-right of the primary display, above the taskbar.
+    final display = PlatformDispatcher.instance.displays.first;
+    final screen = display.size / display.devicePixelRatio;
+    final bounds = Rect.fromLTWH(
+      screen.width - size.width - _margin,
+      screen.height - size.height - _margin * 3,
+      size.width,
+      size.height,
+    );
+
+    window
+      ..titleBarStyle = wm.TitleBarStyle.hidden
+      ..isWindowControlButtonsVisible = false
+      ..minimumSize = const Size(240, 135).toNative()
+      ..bounds = bounds.toNative()
+      ..isAlwaysOnTop = true;
+    _setInPip(true);
+    return true;
+  }
+
+  Future<void> _exitMiniWindow() async {
+    final window = wm.WindowManager.instance.getCurrent();
+    final saved = _savedWindow;
+    _savedWindow = null;
+    if (window != null) {
+      window
+        ..isAlwaysOnTop = false
+        ..titleBarStyle = wm.TitleBarStyle.normal
+        ..isWindowControlButtonsVisible = true;
+      if (saved != null) {
+        window.minimumSize = saved.minimumSize.toNative();
+        window.bounds = saved.bounds.toNative();
+        if (saved.maximized) window.maximize();
+        if (saved.fullScreen) window.isFullScreen = true;
+      }
+      window.focus();
+    }
+    _setInPip(false);
   }
 }

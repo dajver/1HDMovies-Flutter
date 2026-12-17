@@ -6,6 +6,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:window_manager/window_manager.dart' show DragToMoveArea;
 
 import '../../core/site_domain.dart';
 import '../../data/platform/pip_service.dart';
@@ -55,7 +56,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         backgroundColor: Colors.black,
         // Android: this screen *is* the PiP window. iOS / macOS: a native player
         // is in the PiP window; show AVKit's usual placeholder here.
-        body: PipService.isHandOff
+        body: PipService.isMiniWindow
+            ? _MiniPlayer(video: video, state: s, vm: vm)
+            : PipService.isHandOff
             ? Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.picture_in_picture_alt_rounded, size: 56, color: Colors.white38),
@@ -266,5 +269,80 @@ class _StreamDetector extends StatelessWidget {
       // Swallow pop-ups/ads the embed tries to open.
       onCreateWindow: (c, action) async => false,
     );
+  }
+}
+
+/// Windows mini player (the app window as an always-on-top PiP): drag the
+/// video to move it; hover for play / pause and restore; double-click restores.
+class _MiniPlayer extends StatefulWidget {
+  final VideoController video;
+  final PlayerState state;
+  final PlayerViewModel vm;
+  const _MiniPlayer({required this.video, required this.state, required this.vm});
+
+  @override
+  State<_MiniPlayer> createState() => _MiniPlayerState();
+}
+
+class _MiniPlayerState extends State<_MiniPlayer> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = widget.vm;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Stack(
+        children: [
+          Positioned.fill(child: _VideoView(video: widget.video, state: widget.state, vm: vm, controls: false)),
+          Positioned.fill(
+            child: GestureDetector(
+              onDoubleTap: vm.exitPip,
+              child: DragToMoveArea(child: const SizedBox.expand()),
+            ),
+          ),
+          if (_hover)
+            Positioned(
+              right: 6,
+              top: 6,
+              child: Row(children: [
+                _MiniButton(icon: Icons.play_arrow_rounded, altIcon: Icons.pause_rounded, playing: vm.player?.state.playing ?? false, onTap: () {
+                  vm.togglePlay();
+                  setState(() {});
+                }),
+                const SizedBox(width: 6),
+                _MiniButton(icon: Icons.open_in_full_rounded, onTap: vm.exitPip, tooltip: 'Back to the app'),
+              ]),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniButton extends StatelessWidget {
+  final IconData icon;
+  final IconData? altIcon;
+  final bool playing;
+  final VoidCallback onTap;
+  final String? tooltip;
+  const _MiniButton({required this.icon, required this.onTap, this.altIcon, this.playing = false, this.tooltip});
+
+  @override
+  Widget build(BuildContext context) {
+    final button = Material(
+      color: Colors.black.withValues(alpha: 0.6),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Icon(playing && altIcon != null ? altIcon : icon, color: Colors.white, size: 18),
+        ),
+      ),
+    );
+    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
   }
 }
