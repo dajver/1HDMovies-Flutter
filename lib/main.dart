@@ -8,6 +8,7 @@ import 'app.dart';
 import 'core/site_domain.dart';
 import 'data/providers.dart';
 import 'firebase_options.dart';
+import 'presentation/common/focusable.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +22,8 @@ Future<void> main() async {
   await SiteDomain.returnToPreferredIfNeeded();
   await container.read(linkMigrationProvider).runLocal();
 
+  // Focus highlights for TV remotes / keyboards (not for touch).
+  InputModeTracker.ensureInitialized();
   runApp(UncontrolledProviderScope(container: container, child: const OneHdApp()));
 }
 

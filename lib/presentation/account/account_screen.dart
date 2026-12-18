@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
+import '../common/focusable.dart';
 import '../common/inset_list.dart';
 import '../common/ios_style.dart';
 import '../common/navigation.dart';
@@ -164,12 +165,15 @@ class _SignInButton extends StatelessWidget {
   const _SignInButton({required this.loading, required this.onTap, required this.icon, required this.label});
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: loading ? null : onTap,
+  Widget build(BuildContext context) => IosFocusable(
+        onTap: loading ? null : onTap,
+        builder: (_, highlighted) => AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: highlighted ? Ios.blue : Colors.white, width: 3),
+          ),
           child: SizedBox(
             height: 44,
             child: Center(

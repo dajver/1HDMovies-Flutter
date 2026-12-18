@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../domain/models.dart';
+import '../common/focusable.dart';
 import '../common/ios_style.dart';
 import '../common/library_notifiers.dart';
 import '../common/movie_widgets.dart';
@@ -151,16 +152,20 @@ class _DetailsBody extends ConsumerWidget {
   // --------------------------------------------------------------- sections
 
   Widget _poster(BuildContext context, {required double height, required double width, required double radius}) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: d.thumbnail.isEmpty
-            ? null
-            : () => Navigator.of(context).push(PageRouteBuilder(
-                  opaque: false,
-                  pageBuilder: (_, _, _) => FullScreenImage(url: d.thumbnail),
-                  transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
-                )),
+    return IosFocusable(
+      onTap: d.thumbnail.isEmpty
+          ? null
+          : () => Navigator.of(context).push(PageRouteBuilder(
+                opaque: false,
+                pageBuilder: (_, _, _) => FullScreenImage(url: d.thumbnail),
+                transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+              )),
+      builder: (_, highlighted) => AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: highlighted ? Colors.white : Colors.transparent, width: 3),
+        ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(radius),
           child: SizedBox(height: height, width: width, child: NetImage(d.thumbnail)),
@@ -217,18 +222,17 @@ class _DetailsBody extends ConsumerWidget {
               runSpacing: 8,
               children: [
                 for (final t in tags)
-                  MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: () => AppRoutes.tag(context, t),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(100),
-                        ),
-                        child: Text(t.name, style: Ios.caption),
+                  IosFocusable(
+                    onTap: () => AppRoutes.tag(context, t),
+                    builder: (_, highlighted) => AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: highlighted ? 0.3 : 0.12),
+                        borderRadius: BorderRadius.circular(100),
+                        border: Border.all(color: highlighted ? Colors.white : Colors.transparent, width: 1.5),
                       ),
+                      child: Text(t.name, style: Ios.caption),
                     ),
                   ),
               ],
@@ -243,13 +247,18 @@ class _DetailsBody extends ConsumerWidget {
     required Color color,
     required bool expanded,
     required VoidCallback onTap,
+    bool autofocus = false,
   }) {
-    return Material(
-      color: color,
-      borderRadius: BorderRadius.circular(12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
+    return IosFocusable(
+      autofocus: autofocus,
+      onTap: onTap,
+      builder: (_, highlighted) => AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        decoration: BoxDecoration(
+          color: highlighted ? Color.lerp(color, Colors.white, 0.15) : color,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: highlighted ? Colors.white : Colors.transparent, width: 3),
+        ),
         child: Container(
           width: expanded ? double.infinity : null,
           padding: expanded
@@ -274,6 +283,7 @@ class _DetailsBody extends ConsumerWidget {
         text: 'Watch Now',
         color: Ios.red,
         expanded: expanded,
+        autofocus: true, // remote: start on the main action
         onTap: () => AppRoutes.watch(context, title: d.name, url: d.link, thumbnail: d.thumbnail),
       );
 
@@ -301,6 +311,7 @@ class _DetailsBody extends ConsumerWidget {
               SeasonChip(
                 text: d.seasons[i].title,
                 selected: i == state.selectedSeason,
+                autofocus: i == state.selectedSeason, // remote: start on the current season
                 onTap: () => vm.selectSeason(i),
                 onLongPress: () => _seasonMenu(context, d.seasons[i], watched),
               ),

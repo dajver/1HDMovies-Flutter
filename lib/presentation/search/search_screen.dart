@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../common/focusable.dart';
 import '../common/ios_style.dart';
 import '../common/library_notifiers.dart';
 import '../common/movie_widgets.dart';
@@ -57,10 +58,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     } else if (s.error != null) {
       content = ErrorRetry(message: s.error!, onRetry: _vm.retry);
     } else if (s.nothingFound) {
-      content = Center(child: Text('No results found', style: Ios.body.copyWith(color: Ios.gray)));
+      content = Center(
+        child: Text('No results found', style: Ios.body.copyWith(color: Ios.gray)),
+      );
     } else {
       // Opening a result means the query was worth keeping.
-      content = PosterGrid(movies: s.results, onOpen: (_) => _vm.resultOpened());
+      // Results arrive while typing — don't pull focus out of the field.
+      content = PosterGrid(movies: s.results, autofocusFirst: false, onOpen: (_) => _vm.resultOpened());
     }
 
     return Scaffold(
@@ -143,10 +147,19 @@ class _RecentSearches extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
               child: Row(
                 children: [
-                  Expanded(child: Text('RECENT SEARCHES', style: Ios.caption.copyWith(color: Ios.gray, fontSize: 13))),
-                  GestureDetector(
+                  Expanded(
+                    child: Text('RECENT SEARCHES', style: Ios.caption.copyWith(color: Ios.gray, fontSize: 13)),
+                  ),
+                  IosFocusable(
                     onTap: history.clear,
-                    child: Text('Clear', style: Ios.caption.copyWith(color: Ios.blue)),
+                    builder: (_, highlighted) => FocusRing(
+                      highlighted: highlighted,
+                      radius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        child: Text('Clear', style: Ios.caption.copyWith(color: Ios.blue)),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -181,23 +194,29 @@ class _RecentSearches extends ConsumerWidget {
       ),
       child: Material(
         color: Ios.grayA(0.15),
-        child: InkWell(
+        // Remote: OK re-runs the search, holding OK removes it.
+        child: IosFocusable(
           onTap: () => onPick(query),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-            child: Row(
-              children: [
-                const Icon(CupertinoIcons.clock, color: Ios.gray, size: 20),
-                const SizedBox(width: 12),
-                Expanded(child: Text(query, style: Ios.body)),
-                GestureDetector(
-                  onTap: () => history.remove(query),
-                  child: const Padding(
-                    padding: EdgeInsets.all(6),
-                    child: Icon(CupertinoIcons.xmark, color: Ios.gray, size: 14),
+          onLongPress: () => history.remove(query),
+          builder: (_, highlighted) => FocusRing(
+            highlighted: highlighted,
+            radius: BorderRadius.zero,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              child: Row(
+                children: [
+                  const Icon(CupertinoIcons.clock, color: Ios.gray, size: 20),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(query, style: Ios.body)),
+                  GestureDetector(
+                    onTap: () => history.remove(query),
+                    child: const Padding(
+                      padding: EdgeInsets.all(6),
+                      child: Icon(CupertinoIcons.xmark, color: Ios.gray, size: 14),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

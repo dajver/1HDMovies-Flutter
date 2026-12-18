@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart' show Player;
 
 import '../common/ios_style.dart';
+import '../common/focusable.dart';
 import 'player_view_model.dart';
 
 /// One row of a picker panel (Subtitles / Speed / Server / Audio).
@@ -35,7 +36,11 @@ class IosPlayerControls extends StatefulWidget {
 class _IosPlayerControlsState extends State<IosPlayerControls> {
   static const _hideAfter = Duration(seconds: 4);
 
+  /// The controls' root: has focus while the controls are hidden (← / → seek).
   final _focus = FocusNode();
+
+  /// Play / pause — focused when the controls appear from the remote.
+  final _playFocus = FocusNode();
   final List<StreamSubscription> _subs = [];
   Player? _player;
 
@@ -45,6 +50,9 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
   bool _buffering = true;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
+
+  /// The seek bar has remote focus.
+  bool _seekFocused = false;
 
   /// Slider value while the user drags (seconds); null otherwise.
   double? _dragging;
@@ -93,10 +101,12 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
       p.stream.position.listen((v) {
         if (_dragging == null) setState(() => _position = v);
       }),
-      p.stream.duration.listen((v) => setState(() {
-            _duration = v;
-            if (v > Duration.zero) _buffering = p.state.buffering;
-          })),
+      p.stream.duration.listen(
+        (v) => setState(() {
+          _duration = v;
+          if (v > Duration.zero) _buffering = p.state.buffering;
+        }),
+      ),
     ]);
     _scheduleHide();
   }
@@ -108,6 +118,7 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
       sub.cancel();
     }
     _focus.dispose();
+    _playFocus.dispose();
     super.dispose();
   }
 
@@ -118,6 +129,8 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     _hideTimer = Timer(_hideAfter, () {
       if (!mounted || _dragging != null || _panel != null || !_playing) return;
       setState(() => _visible = false);
+      // Buttons are invisible now: the root takes focus so ← / → seek again.
+      if (_focus.hasFocus && !_focus.hasPrimaryFocus) _focus.requestFocus();
     });
   }
 
@@ -147,29 +160,60 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     setState(() => _seekBubble = (forward: forward, key: ++_bubbleKey));
   }
 
-  void _openPanel(String title, List<_PickerItem> items) => setState(() => _panel = (title: title, items: items));
+  void _openPanel(String title, List<_PickerItem> items) {
+    // Release the button that opened it, so the panel's current choice can
+    // take focus (autofocus only applies when nothing in the scope has it).
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _panel = (title: title, items: items));
+  }
 
   void _closePanel() {
     setState(() => _panel = null);
     _scheduleHide();
   }
 
+  /// Remote / keyboard:
+  /// - controls hidden: ← / → seek ±10 s; OK / ↑ / ↓ show them (focus on
+  ///   play / pause);
+  /// - controls visible: arrows move between buttons (Flutter's directional
+  ///   focus), OK presses the highlighted one;
+  /// - Space plays / pauses, Esc closes a panel or the player (Back does the
+  ///   same through [PopScope]).
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
-    if (e is! KeyDownEvent) return KeyEventResult.ignored;
-    switch (e.logicalKey) {
-      case LogicalKeyboardKey.space:
-        vm.togglePlay();
-        _show();
-      case LogicalKeyboardKey.arrowLeft:
-        _seek(-10);
-      case LogicalKeyboardKey.arrowRight:
-        _seek(10);
-      case LogicalKeyboardKey.escape:
-        _panel != null ? _closePanel() : widget.onClose();
-      default:
-        return KeyEventResult.ignored;
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.escape) {
+      if (e is KeyDownEvent) _panel != null ? _closePanel() : widget.onClose();
+      return KeyEventResult.handled;
     }
-    return KeyEventResult.handled;
+    if (_panel != null) return KeyEventResult.ignored; // the panel's rows take the arrows
+    if (k == LogicalKeyboardKey.space && e is KeyDownEvent && !_playFocus.hasFocus) {
+      vm.togglePlay();
+      _show();
+      return KeyEventResult.handled;
+    }
+    if (!_visible) {
+      if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.arrowRight) {
+        _seek(k == LogicalKeyboardKey.arrowLeft ? -10 : 10);
+        setState(() => _visible = false); // seeking with the remote keeps the picture clear
+        return KeyEventResult.handled;
+      }
+      if (e is KeyDownEvent &&
+          (isActivateKey(k) || k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.arrowDown)) {
+        _show();
+        WidgetsBinding.instance.addPostFrameCallback((_) => _playFocus.requestFocus());
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+    // Visible: keep them up while navigating; arrows / OK reach the buttons.
+    _scheduleHide();
+    if (_focus.hasPrimaryFocus && e is KeyDownEvent) {
+      // Nothing inside focused yet: start on play / pause.
+      _playFocus.requestFocus();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   // --------------------------------------------------------------------- UI
@@ -179,35 +223,41 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     final scale = Ios.isRegular(context) ? 1.6 : 1.0;
     double sc(double v) => v * scale;
 
-    return Focus(
-      focusNode: _focus,
-      autofocus: true,
-      onKeyEvent: _onKey,
-      child: LayoutBuilder(
-        builder: (context, box) => MouseRegion(
-          onHover: (_) => _show(),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _toggleVisible,
-            onDoubleTapDown: (d) => _doubleTapAt = d.localPosition,
-            onDoubleTap: () => _onDoubleTap(box.maxWidth),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: IgnorePointer(
-                    ignoring: !_visible,
-                    child: AnimatedOpacity(
-                      opacity: _visible ? 1 : 0,
-                      duration: const Duration(milliseconds: 250),
-                      child: _controls(context, sc, landscape: box.maxWidth > box.maxHeight),
+    return PopScope(
+      canPop: _panel == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closePanel();
+      },
+      child: Focus(
+        focusNode: _focus,
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: LayoutBuilder(
+          builder: (context, box) => MouseRegion(
+            onHover: (_) => _show(),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _toggleVisible,
+              onDoubleTapDown: (d) => _doubleTapAt = d.localPosition,
+              onDoubleTap: () => _onDoubleTap(box.maxWidth),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      ignoring: !_visible,
+                      child: AnimatedOpacity(
+                        opacity: _visible ? 1 : 0,
+                        duration: const Duration(milliseconds: 250),
+                        child: _controls(context, sc, landscape: box.maxWidth > box.maxHeight),
+                      ),
                     ),
                   ),
-                ),
-                // Spinner stays visible even when the controls are hidden.
-                if (_buffering && !_visible) const Center(child: Spinner(radius: 18)),
-                if (_seekBubble != null) _bubble(sc),
-                if (_panel != null) _panelView(),
-              ],
+                  // Spinner stays visible even when the controls are hidden.
+                  if (_buffering && !_visible) const Center(child: Spinner(radius: 18)),
+                  if (_seekBubble != null) _bubble(sc),
+                  if (_panel != null) _panelView(),
+                ],
+              ),
             ),
           ),
         ),
@@ -226,43 +276,69 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
             left: 0,
             right: 0,
             height: 44,
-            child: Stack(children: [
-              Positioned(left: 8, top: 0, bottom: 0, child: _icon(CupertinoIcons.xmark, 18, widget.onClose, tooltip: 'Close')),
-              // PiP on the trailing side, like iOS.
-              if (vm.pipSupported)
+            child: Stack(
+              children: [
                 Positioned(
-                  right: 8,
+                  left: 8,
                   top: 0,
                   bottom: 0,
-                  child: _icon(Icons.picture_in_picture_alt_rounded, 20, vm.enterPip, tooltip: 'Picture in Picture'),
+                  child: _icon(CupertinoIcons.xmark, 18, widget.onClose, tooltip: 'Close'),
                 ),
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 60),
-                  child: Text(vm.barTitle,
+                // PiP on the trailing side, like iOS.
+                if (vm.pipSupported)
+                  Positioned(
+                    right: 8,
+                    top: 0,
+                    bottom: 0,
+                    child: _icon(Icons.picture_in_picture_alt_rounded, 20, vm.enterPip, tooltip: 'Picture in Picture'),
+                  ),
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 60),
+                    child: Text(
+                      vm.barTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500)),
+                      style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500),
+                    ),
+                  ),
                 ),
-              ),
-            ]),
+              ],
+            ),
           ),
           // Centre: ⏮ ⏯ ⏭
           Center(
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (hasEpisodes) _icon(CupertinoIcons.backward_end_fill, sc(24), vm.hasPrevious ? vm.previousEpisode : null),
+                if (hasEpisodes)
+                  _icon(CupertinoIcons.backward_end_fill, sc(24), vm.hasPrevious ? vm.previousEpisode : null),
                 if (hasEpisodes) SizedBox(width: sc(56)),
                 SizedBox(
                   width: sc(64),
                   height: sc(64),
-                  child: _buffering
-                      ? Center(child: Spinner(radius: sc(14)))
-                      : _icon(_playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, sc(38), () {
-                          vm.togglePlay();
-                          _show();
-                        }),
+                  // One focusable slot: the spinner sits in it while buffering, so
+                  // remote focus on play / pause isn't lost.
+                  child: IosFocusable(
+                    focusNode: _playFocus,
+                    onTap: () {
+                      vm.togglePlay();
+                      _show();
+                    },
+                    builder: (_, highlighted) => FocusRing(
+                      highlighted: highlighted,
+                      circle: true,
+                      child: Center(
+                        child: _buffering
+                            ? Spinner(radius: sc(14))
+                            : Icon(
+                                _playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+                                size: sc(38),
+                                color: Colors.white,
+                              ),
+                      ),
+                    ),
+                  ),
                 ),
                 if (hasEpisodes) SizedBox(width: sc(56)),
                 if (hasEpisodes) _icon(CupertinoIcons.forward_end_fill, sc(24), vm.hasNext ? vm.nextEpisode : null),
@@ -274,13 +350,23 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
             left: sc(28),
             top: 0,
             bottom: 0,
-            child: Center(child: SizedBox.square(dimension: sc(64), child: _icon(CupertinoIcons.gobackward_10, sc(30), () => _seek(-10)))),
+            child: Center(
+              child: SizedBox.square(
+                dimension: sc(64),
+                child: _icon(CupertinoIcons.gobackward_10, sc(30), () => _seek(-10)),
+              ),
+            ),
           ),
           Positioned(
             right: sc(28),
             top: 0,
             bottom: 0,
-            child: Center(child: SizedBox.square(dimension: sc(64), child: _icon(CupertinoIcons.goforward_10, sc(30), () => _seek(10)))),
+            child: Center(
+              child: SizedBox.square(
+                dimension: sc(64),
+                child: _icon(CupertinoIcons.goforward_10, sc(30), () => _seek(10)),
+              ),
+            ),
           ),
           // Seek bar + options
           Positioned(
@@ -289,11 +375,7 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
             bottom: 4,
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              children: [
-                _seekRow(),
-                const SizedBox(height: 4),
-                _optionsRows(landscape),
-              ],
+              children: [_seekRow(), const SizedBox(height: 4), _optionsRows(landscape)],
             ),
           ),
         ],
@@ -305,74 +387,122 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     final total = _duration.inMilliseconds / 1000;
     final value = (_dragging ?? _position.inMilliseconds / 1000).clamp(0.0, total > 0 ? total : 0.0);
     const timeStyle = TextStyle(
-        color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]);
+      color: Colors.white,
+      fontSize: 13,
+      fontWeight: FontWeight.w500,
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
     return SizedBox(
       height: 28,
-      child: Row(children: [
-        SizedBox(width: 52, child: Text(_format(value), style: timeStyle)),
-        Expanded(
-          child: SliderTheme(
-            data: SliderThemeData(
-              trackHeight: 3,
-              activeTrackColor: Colors.white,
-              inactiveTrackColor: Colors.white.withValues(alpha: 0.3),
-              thumbColor: Colors.white,
-              overlayShape: SliderComponentShape.noOverlay,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-            ),
-            child: Slider(
-              value: value.toDouble(),
-              max: total > 0 ? total : 1,
-              onChangeStart: total > 0 ? (v) => setState(() => _dragging = v) : null,
-              onChanged: total > 0
-                  ? (v) {
-                      setState(() => _dragging = v);
-                      vm.seekTo(Duration(milliseconds: (v * 1000).round()));
-                    }
-                  : null,
-              onChangeEnd: (v) {
-                setState(() {
-                  _position = Duration(milliseconds: (v * 1000).round());
-                  _dragging = null;
-                });
-                _scheduleHide();
+      child: Row(
+        children: [
+          SizedBox(width: 52, child: Text(_format(value), style: timeStyle)),
+          Expanded(
+            // Remote: the bar is one focus stop; ← / → seek ±10 s (a focused
+            // Slider would jump 5% of the movie). Focused: thicker track and a
+            // bigger thumb with a glow.
+            child: Focus(
+              onFocusChange: (v) => setState(() => _seekFocused = v),
+              onKeyEvent: (node, e) {
+                if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
+                if (e.logicalKey == LogicalKeyboardKey.arrowLeft || e.logicalKey == LogicalKeyboardKey.arrowRight) {
+                  _seek(e.logicalKey == LogicalKeyboardKey.arrowLeft ? -10 : 10);
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
               },
+              child: ExcludeFocus(
+                child: SliderTheme(
+                  data: SliderThemeData(
+                    trackHeight: _seekFocused ? 6 : 3,
+                    activeTrackColor: Colors.white,
+                    inactiveTrackColor: Colors.white.withValues(alpha: 0.3),
+                    thumbColor: Colors.white,
+                    overlayShape: _seekFocused
+                        ? const RoundSliderOverlayShape(overlayRadius: 18)
+                        : SliderComponentShape.noOverlay,
+                    overlayColor: Colors.white.withValues(alpha: 0.35),
+                    thumbShape: RoundSliderThumbShape(enabledThumbRadius: _seekFocused ? 11 : 7),
+                  ),
+                  child: Slider(
+                    value: value.toDouble(),
+                    max: total > 0 ? total : 1,
+                    onChangeStart: total > 0 ? (v) => setState(() => _dragging = v) : null,
+                    onChanged: total > 0
+                        ? (v) {
+                            setState(() => _dragging = v);
+                            vm.seekTo(Duration(milliseconds: (v * 1000).round()));
+                          }
+                        : null,
+                    onChangeEnd: (v) {
+                      setState(() {
+                        _position = Duration(milliseconds: (v * 1000).round());
+                        _dragging = null;
+                      });
+                      _scheduleHide();
+                    },
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
-        SizedBox(width: 52, child: Text(_format(total), textAlign: TextAlign.right, style: timeStyle)),
-      ]),
+          SizedBox(
+            width: 52,
+            child: Text(_format(total), textAlign: TextAlign.right, style: timeStyle),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _optionsRows(bool landscape) {
     final buttons = <Widget>[
       if (s.subtitles.isNotEmpty)
-        _textButton(CupertinoIcons.captions_bubble_fill, 'Subtitles', () => _openPanel('Subtitles', [
-              _PickerItem('Off', s.activeSubtitle == null, () => vm.selectSubtitle(null)),
-              for (final t in s.subtitles) _PickerItem(t.label, s.activeSubtitle == t, () => vm.selectSubtitle(t)),
-            ])),
-      _textButton(CupertinoIcons.speedometer, 'Speed (${_rate(vm.speed)})', () => _openPanel('Speed', [
-            for (final r in PlayerViewModel.speeds)
-              _PickerItem(r == 1.0 ? 'Normal' : _rate(r), r == vm.speed, () {
-                vm.setSpeed(r);
-                setState(() {}); // relabel "Speed (…)"
-              }),
-          ])),
+        _textButton(
+          CupertinoIcons.captions_bubble_fill,
+          'Subtitles',
+          () => _openPanel('Subtitles', [
+            _PickerItem('Off', s.activeSubtitle == null, () => vm.selectSubtitle(null)),
+            for (final t in s.subtitles) _PickerItem(t.label, s.activeSubtitle == t, () => vm.selectSubtitle(t)),
+          ]),
+        ),
+      _textButton(
+        CupertinoIcons.speedometer,
+        'Speed (${_rate(vm.speed)})',
+        () => _openPanel('Speed', [
+          for (final r in PlayerViewModel.speeds)
+            _PickerItem(r == 1.0 ? 'Normal' : _rate(r), r == vm.speed, () {
+              vm.setSpeed(r);
+              setState(() {}); // relabel "Speed (…)"
+            }),
+        ]),
+      ),
       if (s.servers.length > 1 && s.selectedDub == null)
-        _textButton(CupertinoIcons.rectangle_stack_fill, s.server?.name ?? 'Server', () => _openPanel('Server', [
-              for (var i = 0; i < s.servers.length; i++) _PickerItem(s.servers[i].name, i == s.serverIndex, () => vm.selectServer(i)),
-            ])),
-      if (s.hasAudioChoice) _textButton(CupertinoIcons.waveform, _audioTitle(), () => _openPanel('Audio', _audioItems())),
+        _textButton(
+          CupertinoIcons.rectangle_stack_fill,
+          s.server?.name ?? 'Server',
+          () => _openPanel('Server', [
+            for (var i = 0; i < s.servers.length; i++)
+              _PickerItem(s.servers[i].name, i == s.serverIndex, () => vm.selectServer(i)),
+          ]),
+        ),
+      if (s.hasAudioChoice)
+        _textButton(CupertinoIcons.waveform, _audioTitle(), () => _openPanel('Audio', _audioItems())),
     ];
     // One line in landscape or with ≤ 2 buttons; otherwise two rows (iOS).
     final oneLine = landscape || buttons.length <= 2;
-    Widget row(List<Widget> items) => Row(mainAxisSize: MainAxisSize.min, children: [
-          for (var i = 0; i < items.length; i++) ...[if (i > 0) const SizedBox(width: 24), Flexible(child: items[i])],
-        ]);
+    Widget row(List<Widget> items) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < items.length; i++) ...[if (i > 0) const SizedBox(width: 24), Flexible(child: items[i])],
+      ],
+    );
     return oneLine
         ? row(buttons)
-        : Column(mainAxisSize: MainAxisSize.min, children: [row(buttons.take(2).toList()), row(buttons.skip(2).toList())]);
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [row(buttons.take(2).toList()), row(buttons.skip(2).toList())],
+          );
   }
 
   String _audioTitle() {
@@ -392,11 +522,10 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
       if (onOriginal && s.streamAudioTracks.length > 1)
         for (var i = 0; i < s.streamAudioTracks.length; i++)
           _PickerItem(
-            [s.streamAudioTracks[i].title, s.streamAudioTracks[i].language]
-                .whereType<String>()
-                .where((x) => x.isNotEmpty)
-                .join(' · ')
-                .ifEmpty('Track ${i + 1}'),
+            [
+              s.streamAudioTracks[i].title,
+              s.streamAudioTracks[i].language,
+            ].whereType<String>().where((x) => x.isNotEmpty).join(' · ').ifEmpty('Track ${i + 1}'),
             s.streamAudioTracks[i].id == s.activeStreamAudioId,
             () => vm.selectStreamAudio(s.streamAudioTracks[i]),
           )
@@ -406,15 +535,21 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     ];
   }
 
-  Widget _icon(IconData icon, double size, VoidCallback? onTap, {String? tooltip}) {
-    final button = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: MouseRegion(
-        cursor: onTap == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
+  Widget _icon(IconData icon, double size, VoidCallback? onTap, {String? tooltip, FocusNode? focusNode}) {
+    final button = IosFocusable(
+      focusNode: focusNode,
+      onTap: onTap == null
+          ? null
+          : () {
+              onTap();
+              _scheduleHide();
+            },
+      builder: (_, highlighted) => FocusRing(
+        highlighted: highlighted,
+        circle: true,
         child: SizedBox(
-          width: 44,
-          height: 44,
+          width: size + 26,
+          height: size + 26,
           child: Center(
             child: Opacity(
               opacity: onTap == null ? 0.3 : 1,
@@ -427,29 +562,34 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     return tooltip == null ? button : Tooltip(message: tooltip, child: button);
   }
 
-  Widget _textButton(IconData icon, String title, VoidCallback onTap) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: SizedBox(
-            height: 32,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, size: 16, color: Colors.white),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500)),
+  Widget _textButton(IconData icon, String title, VoidCallback onTap) => IosFocusable(
+    onTap: onTap,
+    builder: (_, highlighted) => FocusRing(
+      highlighted: highlighted,
+      radius: BorderRadius.circular(16),
+      child: SizedBox(
+        height: 32,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: Colors.white),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
                 ),
-              ]),
-            ),
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 
   /// "−10s" / "+10s" pill beside the tapped side; fades in, holds, fades out.
   Widget _bubble(double Function(double) sc) {
@@ -481,8 +621,10 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
                 color: Colors.black.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(sc(22)),
               ),
-              child: Text(b.forward ? '+10s' : '−10s',
-                  style: TextStyle(color: Colors.white, fontSize: sc(16), fontWeight: FontWeight.bold)),
+              child: Text(
+                b.forward ? '+10s' : '−10s',
+                style: TextStyle(color: Colors.white, fontSize: sc(16), fontWeight: FontWeight.bold),
+              ),
             ),
           ),
         ),
@@ -511,7 +653,10 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const SizedBox(height: 16),
-                    Text(p.title, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(
+                      p.title,
+                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
                     const SizedBox(height: 8),
                     Flexible(
                       child: ListView(
@@ -519,19 +664,31 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
                         padding: const EdgeInsets.only(bottom: 8),
                         children: [
                           for (final item in p.items)
-                            InkWell(
+                            // Remote: the current choice is focused when the panel opens.
+                            IosFocusable(
+                              autofocus: item.selected,
                               onTap: () {
                                 _closePanel();
                                 item.onTap();
                               },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                child: Row(children: [
-                                  Expanded(
-                                    child: Text(item.title, style: const TextStyle(color: Colors.white, fontSize: 15)),
+                              builder: (_, highlighted) => FocusRing(
+                                highlighted: highlighted,
+                                radius: BorderRadius.circular(8),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          item.title,
+                                          style: const TextStyle(color: Colors.white, fontSize: 15),
+                                        ),
+                                      ),
+                                      if (item.selected)
+                                        const Icon(CupertinoIcons.checkmark, size: 16, color: Ios.blue),
+                                    ],
                                   ),
-                                  if (item.selected) const Icon(CupertinoIcons.checkmark, size: 16, color: Ios.blue),
-                                ]),
+                                ),
                               ),
                             ),
                         ],

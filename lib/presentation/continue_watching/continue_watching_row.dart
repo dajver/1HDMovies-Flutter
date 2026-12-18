@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../common/focusable.dart';
 import '../common/ios_style.dart';
 import '../common/movie_widgets.dart';
 import '../common/navigation.dart';
@@ -48,21 +49,26 @@ class ContinueWatchingCard extends ConsumerStatefulWidget {
 }
 
 class _ContinueWatchingCardState extends ConsumerState<ContinueWatchingCard> {
-  bool _hover = false;
-
   ContinueWatchingItem get item => widget.item;
 
   void _play() => switch (item) {
-        ShowItem s => AppRoutes.watchEpisode(context, title: s.title, episodes: s.episodes, index: s.targetIndex),
-        MovieItemInProgress m => AppRoutes.watch(context, title: m.title, url: m.id, thumbnail: m.thumbnail),
-      };
+    ShowItem s => AppRoutes.watchEpisode(context, title: s.title, episodes: s.episodes, index: s.targetIndex),
+    MovieItemInProgress m => AppRoutes.watch(context, title: m.title, url: m.id, thumbnail: m.thumbnail),
+  };
 
   /// iOS context menu: Open TV Show / Open Movie, Remove from Continue Watching.
-  void _showMenu() => showIosActions(context, title: item.title, actions: [
-        IosAction(item is ShowItem ? 'Open TV Show' : 'Open Movie', () => AppRoutes.details(context, item.id)),
-        IosAction('Remove from Continue Watching', () => ref.read(continueWatchingProvider.notifier).remove(item),
-            destructive: true),
-      ]);
+  void _showMenu() => showIosActions(
+    context,
+    title: item.title,
+    actions: [
+      IosAction(item is ShowItem ? 'Open TV Show' : 'Open Movie', () => AppRoutes.details(context, item.id)),
+      IosAction(
+        'Remove from Continue Watching',
+        () => ref.read(continueWatchingProvider.notifier).remove(item),
+        destructive: true,
+      ),
+    ],
+  );
 
   String get _subtitle {
     final it = item;
@@ -75,69 +81,71 @@ class _ContinueWatchingCardState extends ConsumerState<ContinueWatchingCard> {
   @override
   Widget build(BuildContext context) {
     final it = item;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _play,
-        onLongPress: _showMenu,
-        onSecondaryTap: _showMenu,
-        child: SizedBox(
-          width: widget.width,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                height: widget.height,
-                foregroundDecoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _hover ? Colors.white : Colors.transparent, width: 3),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      NetImage(it.thumbnail),
-                      if (_hover) const ColoredBox(color: Color(0x26FFFFFF)),
-                      Center(
-                        child: Icon(
-                          CupertinoIcons.play_circle_fill,
-                          size: 40,
-                          color: Colors.white.withValues(alpha: 0.9),
-                          shadows: const [Shadow(blurRadius: 4, color: Colors.black54)],
-                        ),
+    // Hold OK on a remote for the same menu as long-press.
+    return IosFocusable(
+      onTap: _play,
+      onLongPress: _showMenu,
+      builder: (context, highlighted) => SizedBox(
+        width: widget.width,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              height: widget.height,
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: highlighted ? Colors.white : Colors.transparent, width: 3),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    NetImage(it.thumbnail),
+                    if (highlighted) const ColoredBox(color: Color(0x26FFFFFF)),
+                    Center(
+                      child: Icon(
+                        CupertinoIcons.play_circle_fill,
+                        size: 40,
+                        color: Colors.white.withValues(alpha: 0.9),
+                        shadows: const [Shadow(blurRadius: 4, color: Colors.black54)],
                       ),
-                      if (it is ShowItem && it.remaining > 0)
-                        Positioned(
-                          left: 6,
-                          bottom: 6,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.7),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text('${it.remaining} left',
-                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+                    ),
+                    if (it is ShowItem && it.remaining > 0)
+                      Positioned(
+                        left: 6,
+                        bottom: 6,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.7),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            '${it.remaining} left',
+                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
                           ),
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(it.title,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: Ios.caption.copyWith(fontWeight: FontWeight.w600)),
-              Text(_subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Ios.caption2.copyWith(color: Colors.white.withValues(alpha: 0.7))),
-            ],
-          ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              it.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Ios.caption.copyWith(fontWeight: FontWeight.w600),
+            ),
+            Text(
+              _subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Ios.caption2.copyWith(color: Colors.white.withValues(alpha: 0.7)),
+            ),
+          ],
         ),
       ),
     );

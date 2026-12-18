@@ -1,6 +1,8 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'focusable.dart';
+
 /// Visual tokens mirroring the SwiftUI iOS app (dark appearance).
 class Ios {
   // System colors (dark mode).
@@ -49,30 +51,75 @@ class IosAction {
 }
 
 /// iOS `contextMenu` stand-in: an action sheet (long-press on touch,
-/// right-click on desktop).
+/// right-click on desktop, hold OK on a TV remote). Built from focusable rows
+/// so it works with a remote; looks like `CupertinoActionSheet`. Normal
+/// actions are white, destructive ones red.
 void showIosActions(BuildContext context, {String? title, required List<IosAction> actions}) {
   showCupertinoModalPopup<void>(
     context: context,
-    // Normal actions take the theme's primary colour (our red); like an iOS
-    // context menu they should be white — only destructive ones are red.
-    builder: (ctx) => CupertinoTheme(
-      data: CupertinoTheme.of(ctx).copyWith(primaryColor: Colors.white),
-      child: CupertinoActionSheet(
-        title: title == null ? null : Text(title),
-        actions: [
-          for (final a in actions)
-            CupertinoActionSheetAction(
-              isDestructiveAction: a.destructive,
-              onPressed: () {
-                Navigator.pop(ctx);
-                a.onTap();
-              },
-              child: Text(a.label),
+    builder: (ctx) {
+      Widget row(String label, VoidCallback onTap, {bool destructive = false, bool bold = false, bool autofocus = false}) =>
+          IosFocusable(
+            autofocus: autofocus,
+            onTap: () {
+              Navigator.pop(ctx);
+              onTap();
+            },
+            builder: (_, highlighted) => AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              height: 56,
+              alignment: Alignment.center,
+              color: highlighted ? Colors.white.withValues(alpha: 0.16) : Colors.transparent,
+              child: Text(label,
+                  style: TextStyle(
+                    fontSize: 20,
+                    color: destructive ? Ios.red : Colors.white,
+                    fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+                  )),
             ),
-        ],
-        cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-      ),
-    ),
+          );
+      final width = MediaQuery.sizeOf(ctx).width;
+      return SafeArea(
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: width > 700 ? 420 : width - 16),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: ColoredBox(
+                      color: const Color(0xEE2C2C2E),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        if (title != null)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            child: Text(title,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 13, color: Ios.gray, fontWeight: FontWeight.w600)),
+                          ),
+                        for (var i = 0; i < actions.length; i++) ...[
+                          if (i > 0 || title != null) Divider(height: 0.5, thickness: 0.5, color: Ios.grayA(0.4)),
+                          row(actions[i].label, actions[i].onTap, destructive: actions[i].destructive, autofocus: i == 0),
+                        ],
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: ColoredBox(color: const Color(0xFF2C2C2E), child: row('Cancel', () {}, bold: true)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
   );
 }
 
@@ -168,13 +215,18 @@ class GlassCircleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Ios.glass,
-      shape: const CircleBorder(side: BorderSide(color: Colors.white10)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(width: 44, height: 44, child: Icon(icon, color: Colors.white, size: 22)),
+    return IosFocusable(
+      onTap: onTap,
+      builder: (_, highlighted) => AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: highlighted ? const Color(0xFF48484A) : Ios.glass,
+          border: Border.all(color: highlighted ? Colors.white : Colors.white10, width: highlighted ? 2 : 1),
+        ),
+        child: Icon(icon, color: Colors.white, size: 22),
       ),
     );
   }
@@ -209,12 +261,15 @@ class BarIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = InkResponse(
+    final button = IosFocusable(
       onTap: onTap,
-      radius: 22,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        child: Icon(icon, color: color, size: 22),
+      builder: (_, highlighted) => FocusRing(
+        highlighted: highlighted,
+        circle: true,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Icon(icon, color: color, size: 22),
+        ),
       ),
     );
     return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
@@ -236,13 +291,15 @@ class SectionHeader extends StatelessWidget {
         children: [
           Expanded(child: Text(title, style: regular ? Ios.title3 : Ios.headline)),
           if (onSeeAll != null)
-            GestureDetector(
+            IosFocusable(
               onTap: onSeeAll,
-              behavior: HitTestBehavior.opaque,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: Text('See All',
-                    style: (regular ? Ios.body : Ios.caption).copyWith(color: Ios.blue)),
+              builder: (_, highlighted) => FocusRing(
+                highlighted: highlighted,
+                radius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: Text('See All', style: (regular ? Ios.body : Ios.caption).copyWith(color: Ios.blue)),
+                ),
               ),
             ),
         ],
@@ -251,41 +308,38 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// Rounded chip used for seasons (`FocusableChip`): red when selected.
-class SeasonChip extends StatefulWidget {
+/// Rounded chip used for seasons (`FocusableChip`): red when selected;
+/// highlighted (focus / hover): lighter gray + white border.
+class SeasonChip extends StatelessWidget {
   final String text;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
-  const SeasonChip({super.key, required this.text, required this.selected, required this.onTap, this.onLongPress});
-
-  @override
-  State<SeasonChip> createState() => _SeasonChipState();
-}
-
-class _SeasonChipState extends State<SeasonChip> {
-  bool _hover = false;
+  final bool autofocus;
+  const SeasonChip({
+    super.key,
+    required this.text,
+    required this.selected,
+    required this.onTap,
+    this.onLongPress,
+    this.autofocus = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        onLongPress: widget.onLongPress,
-        onSecondaryTap: widget.onLongPress,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: widget.selected ? Ios.red : Ios.grayA(_hover ? 0.8 : 0.5),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _hover ? Colors.white : Colors.transparent, width: 2),
-          ),
-          child: Text(widget.text, style: Ios.subheadline),
+    return IosFocusable(
+      autofocus: autofocus,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      builder: (_, highlighted) => AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? Ios.red : Ios.grayA(highlighted ? 0.8 : 0.5),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: highlighted ? Colors.white : Colors.transparent, width: 2),
         ),
+        child: Text(text, style: Ios.subheadline),
       ),
     );
   }

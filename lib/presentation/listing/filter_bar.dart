@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/filter.dart';
+import '../common/focusable.dart';
 import '../common/ios_style.dart';
 
 /// Horizontal filter chips (`FilterBarView`): Genre · Country · Year · Sort,
@@ -50,11 +51,12 @@ class FilterBar extends StatelessWidget {
           ),
           if (!f.isEmpty) ...[
             const SizedBox(width: 8),
-            GestureDetector(
+            IosFocusable(
               onTap: () => onChanged(const FilterOptions()),
-              child: const MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: Icon(CupertinoIcons.xmark_circle_fill, color: Ios.gray, size: 22),
+              builder: (_, highlighted) => FocusRing(
+                highlighted: highlighted,
+                circle: true,
+                child: Icon(CupertinoIcons.xmark_circle_fill, color: highlighted ? Colors.white : Ios.gray, size: 22),
               ),
             ),
           ],
@@ -100,24 +102,23 @@ class _FilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final set = value.isNotEmpty;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: () => _open(context),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: set ? Ios.red.withValues(alpha: 0.8) : Ios.grayA(0.2),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(set ? value : title, maxLines: 1, style: Ios.caption.copyWith(color: set ? Colors.white : Ios.gray)),
-              const SizedBox(width: 4),
-              Icon(CupertinoIcons.chevron_down, size: 9, color: set ? Colors.white : Ios.gray),
-            ],
-          ),
+    return IosFocusable(
+      onTap: () => _open(context),
+      builder: (_, highlighted) => AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: set ? Ios.red.withValues(alpha: highlighted ? 1 : 0.8) : Ios.grayA(highlighted ? 0.45 : 0.2),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: highlighted ? Colors.white : Colors.transparent, width: 2),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(set ? value : title, maxLines: 1, style: Ios.caption.copyWith(color: set ? Colors.white : Ios.gray)),
+            const SizedBox(width: 4),
+            Icon(CupertinoIcons.chevron_down, size: 9, color: set ? Colors.white : Ios.gray),
+          ],
         ),
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'focusable.dart';
 import 'ios_style.dart';
 
 /// SwiftUI `List(.insetGrouped)` building blocks: section header / footer,
@@ -54,15 +55,19 @@ class IosRow extends StatelessWidget {
   const IosRow({super.key, this.leading, required this.child, this.trailing, this.onTap});
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => IosFocusable(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-          child: Row(children: [
-            if (leading != null) ...[leading!, const SizedBox(width: 12)],
-            Expanded(child: child),
-            ?trailing,
-          ]),
+        builder: (_, highlighted) => FocusRing(
+          highlighted: highlighted,
+          radius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+            child: Row(children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 12)],
+              Expanded(child: child),
+              ?trailing,
+            ]),
+          ),
         ),
       );
 }
