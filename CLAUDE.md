@@ -160,15 +160,17 @@ All use the same PlayerJS `file:` format (`UaflixParser.fileValue/parseMovie/par
 Share button (first toolbar item on details) shares
 `https://hd-movies-df708.web.app/<movie|series>/<slug>/` — never the 1hd URL (not ours, no
 AASA). That host is Firebase Hosting from the **native repo** (`hosting/public/`: AASA +
-an `index.html` forwarding to `1hd.one`). Incoming: share-host links, `onehd://movie/<slug>/`,
+an `index.html` with "Open in 1HD Movies" + "Watch on the website" buttons, no auto-redirect). Incoming: share-host links, `onehd://movie/<slug>/`,
 `onehd://open?url=…`, plain site links → `DetailsScreen` pushed via the navigator key.
 - `app_links` plugin; Flutter's own deep linking disabled (`FlutterDeepLinkingEnabled` false in
   iOS Info.plist, `flutter_deeplinking_enabled` false in AndroidManifest) or it pushes
   `/movie/…` as a named route. macOS Universal Links forwarded in `macos/Runner/AppDelegate.swift`
   (`application(_:continue:)` → `AppLinks.shared.handleLink`).
 - Android: intent filters for https share hosts (`/movie/`, `/series/`, autoVerify — needs
-  `.well-known/assetlinks.json` on the host, **not done**) and `onehd://`. Windows: no
-  incoming links (scheme not registered).
+  `.well-known/assetlinks.json` on the host, **not done**) and `onehd://`. Windows: `onehd://` only;
+  `windows/runner/main.cpp` registers it under `HKCU\Software\Classes\onehd` on every launch
+  (portable zip, exe path can change) and `SendAppLinkToInstance()` forwards a link to a running
+  window (WM_COPYDATA → app_links) instead of starting a second copy.
 - **Open item:** the hosted AASA lists only `Z37TUFT63S.com.dajver.one.hd`; add
   `Z37TUFT63S.com.dajver.oneHdMovies` there for Universal Links to open this app.
 
