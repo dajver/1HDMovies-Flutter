@@ -145,7 +145,11 @@ class CloudSyncRepository {
   /// - present on one side only: copy it over (tombstones included);
   /// - active on both: progress merges content LWW; the others have nothing to merge.
   @visibleForTesting
-  Future<void> reconcile(SyncCollection c, SyncedStore store, String uid) async {
+  Future<void> reconcile(SyncCollection c, SyncedStore store, String uid) =>
+      // One local write for the whole pass (see BatchedPrefsWrites).
+      store.batch(() => _reconcile(c, store, uid));
+
+  Future<void> _reconcile(SyncCollection c, SyncedStore store, String uid) async {
     final col = _col(c, uid);
     final cloud = await _loadCloud(c, col);
     final locals = Map.of(store.records);
@@ -380,6 +384,10 @@ class CloudSyncRepository {
   Future<void> syncNotifications(NotificationsRepository repo) async {
     final uid = _uid();
     if (uid == null) return;
+    await repo.batch(() => _syncNotifications(repo, uid));
+  }
+
+  Future<void> _syncNotifications(NotificationsRepository repo, String uid) async {
     for (final s in repo.snapshots.toList()) {
       await _uploadSnapshot(uid, s);
     }

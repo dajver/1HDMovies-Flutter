@@ -5,16 +5,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/models.dart';
 import '../../domain/notifications.dart';
+import '../sync/batched_prefs_writes.dart';
 import 'cloud_sync_repository.dart';
 
 /// Episode snapshots + new-episode notifications (local store; pushes its own
 /// writes to the cloud, like the other library repositories).
-class NotificationsRepository {
+class NotificationsRepository with BatchedPrefsWrites {
   NotificationsRepository(this._prefs, this._cloud) {
     _load();
   }
 
   final SharedPreferences _prefs;
+
+  @override
+  SharedPreferences get prefs => _prefs;
   final CloudSyncRepository _cloud;
   final Map<String, EpisodeSnapshot> _snapshots = {};
   final Map<String, ShowNotification> _notifications = {};
@@ -142,8 +146,11 @@ class NotificationsRepository {
     }
   }
 
-  Future<void> _save() async {
-    await _prefs.setString(_snapshotsKey, jsonEncode(_snapshots.values.map((s) => s.toJson()).toList()));
-    await _prefs.setString(_itemsKey, jsonEncode(_notifications.values.map((n) => n.toJson()).toList()));
+  Future<void> _save() => persist();
+
+  @override
+  Future<void> writeAll() async {
+    await writeString(_snapshotsKey, jsonEncode(_snapshots.values.map((s) => s.toJson()).toList()));
+    await writeString(_itemsKey, jsonEncode(_notifications.values.map((n) => n.toJson()).toList()));
   }
 }

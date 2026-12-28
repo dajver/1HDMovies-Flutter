@@ -18,7 +18,7 @@ iOS colors, glass toolbar buttons, iOS page transitions).
   `com.dajver.one_hd_movies`. Separate from the native app, so both can be installed.
 
 ## Commands
-- `dart analyze` (keep at "No issues found") · `flutter test` (~101 offline tests)
+- `dart analyze` (keep at "No issues found") · `flutter test` (~102 offline tests)
 - Live-site tests (skipped by default): `flutter test test/live_site_test.dart --run-skipped -t live`
   (`--plain-name "Ukrainian dub"` for just the dub sites)
 - Compile checks without signing: `flutter build ios --debug --no-codesign`;
@@ -137,7 +137,11 @@ All use the same PlayerJS `file:` format (`UaflixParser.fileValue/parseMovie/par
   but not integrated. UAFLIX's player id isn't derivable from the page id.
 
 ## Library, sync, notifications
-- Local stores in SharedPreferences (`SyncedStore`: records + tombstones). Cloud: Firebase
+- Local stores in SharedPreferences (`SyncedStore`: records + tombstones). Bulk updates go through
+  `batch()` (`BatchedPrefsWrites` mixin, also on `NotificationsRepository`): a sync pass writes each
+  store once, and unchanged values aren't rewritten. **Windows/Linux:** shared_preferences is
+  plain Dart there and every `setString` re-encodes *all* prefs and rewrites the file synchronously
+  on the UI thread, so one save per record froze the app during sync (402 writes for 200 records). Cloud: Firebase
   project **`hd-movies-df708`**, shared with the native apps, `users/{uid}/<collection>`:
   `favorites` (key `linkToDetails`), `watched` (show-level, `linkToDetails`),
   `watchedEpisodes` (`episodeLink`), `playbackProgress` (`contentLink`), plus

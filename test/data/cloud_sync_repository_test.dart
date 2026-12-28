@@ -9,6 +9,22 @@ import 'package:one_hd_movies/domain/notifications.dart';
 import 'package:one_hd_movies/data/sync/synced_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Counts writes (Windows shared_preferences rewrites its whole file on each).
+class _CountingPrefs extends Fake implements SharedPreferences {
+  final values = <String, String>{};
+  int writes = 0;
+
+  @override
+  String? getString(String key) => values[key];
+
+  @override
+  Future<bool> setString(String key, String value) async {
+    writes++;
+    values[key] = value;
+    return true;
+  }
+}
+
 /// The sync rules must match the native apps exactly (soft deletes +
 /// last-writer-wins per key), or devices resurrect each other's deletions.
 void main() {
@@ -229,5 +245,22 @@ void main() {
       expect(doc['newEpisodeCount'], 1, reason: 'count restarts after it was read');
       expect(doc['latestEpisodeNumber'], 'Episode 3');
     });
+  });
+
+  test('a sync pass writes the local store once, not once per record (Windows freeze)', () async {
+    for (var i = 0; i < 200; i++) {
+      await col(SyncCollection.favorites).add(cloudFavorite('https://1hd.one/movie/m$i/', t1));
+    }
+    final prefs = _CountingPrefs();
+    final store = SyncedStore(prefs, 'favorites');
+    await sync.reconcile(SyncCollection.favorites, store, uid);
+
+    expect(store.records, hasLength(200));
+    expect(prefs.writes, lessThanOrEqualTo(2), reason: 'records + tombstones, once');
+    final reloaded = SyncedStore(prefs, 'favorites');
+    expect(reloaded.records, hasLength(200), reason: 'the batched write persisted everything');
+
+    await sync.reconcile(SyncCollection.favorites, store, uid);
+    expect(prefs.writes, lessThanOrEqualTo(2), reason: 'nothing changed → nothing rewritten');
   });
 }

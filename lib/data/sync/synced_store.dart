@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'batched_prefs_writes.dart';
+
 /// One locally stored record of a synced collection.
 ///
 /// [date] is the record's last-writer-wins date (favorite `addedAt`, episode
@@ -29,13 +31,17 @@ class SyncedRecord {
 /// Same model as the iOS app (`SyncTombstone`): deleting a record leaves a
 /// tombstone dated at the deletion until a sync has pushed it to the cloud;
 /// (re-)adding a record clears its tombstone.
-class SyncedStore {
+/// Bulk updates (a sync) go through [batch] so they're written once.
+class SyncedStore with BatchedPrefsWrites {
   SyncedStore(this._prefs, this.name) {
     _load();
   }
 
   final SharedPreferences _prefs;
   final String name;
+
+  @override
+  SharedPreferences get prefs => _prefs;
   final Map<String, SyncedRecord> _records = {};
   final Map<String, DateTime> _tombstones = {};
   final _changes = StreamController<void>.broadcast();
@@ -143,12 +149,14 @@ class SyncedStore {
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _save() {
     _changes.add(null);
-    await _prefs.setString(_recordsKey, jsonEncode(_records.values.map((r) => r.toJson()).toList()));
-    await _prefs.setString(
-      _tombstonesKey,
-      jsonEncode(_tombstones.map((k, v) => MapEntry(k, v.millisecondsSinceEpoch))),
-    );
+    return persist();
+  }
+
+  @override
+  Future<void> writeAll() async {
+    await writeString(_recordsKey, jsonEncode(_records.values.map((r) => r.toJson()).toList()));
+    await writeString(_tombstonesKey, jsonEncode(_tombstones.map((k, v) => MapEntry(k, v.millisecondsSinceEpoch))));
   }
 }
