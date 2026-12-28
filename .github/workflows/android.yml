@@ -36,6 +36,23 @@ jobs:
           fi
           echo "$FIREBASE_OPTIONS_DART" | base64 -d > lib/firebase_options.dart
 
+      # Release builds are signed with the debug key (android/app/build.gradle.kts).
+      # Using the same debug key as local builds keeps the signature stable, so
+      # new CI builds install over old ones and Google sign-in works (its SHA-1
+      # is registered in Firebase). Kept as the ANDROID_DEBUG_KEYSTORE secret
+      # (base64 of ~/.android/debug.keystore).
+      - name: Restore debug keystore
+        env:
+          ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          if [ -z "$ANDROID_DEBUG_KEYSTORE" ]; then
+            echo "::error::Add the ANDROID_DEBUG_KEYSTORE secret (base64 of ~/.android/debug.keystore)"
+            exit 1
+          fi
+          mkdir -p ~/.android
+          echo "$ANDROID_DEBUG_KEYSTORE" | base64 -d > ~/.android/debug.keystore
+          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep SHA1
+
       - run: flutter pub get
 
       # The run number as build number, so each CI build is a newer version.
