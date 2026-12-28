@@ -4,6 +4,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../data/providers.dart';
 import '../../data/repositories/auth_repository.dart';
+import '../../data/repositories/desktop_google_oauth.dart';
 import '../common/sync_controller.dart';
 
 class AccountState {
@@ -21,6 +22,10 @@ class AccountViewModel extends Notifier<AccountState> {
   bool get canSignInWithGoogle => AuthRepository.isGoogleSignInSupported;
   bool get canSignInWithApple => AuthRepository.isAppleSignInSupported;
   bool get canSignIn => canSignInWithGoogle || canSignInWithApple;
+  bool get canCancelSignIn => AuthRepository.canCancelGoogleSignIn;
+
+  /// Windows: stop waiting for the browser (the user closed the tab).
+  void cancelSignIn() => ref.read(authRepositoryProvider).cancelGoogleSignIn();
 
   Future<void> signInWithGoogle() => _signIn(() => ref.read(authRepositoryProvider).signInWithGoogle());
 
@@ -40,6 +45,8 @@ class AccountViewModel extends Notifier<AccountState> {
       state = AccountState(
         error: e.code == GoogleSignInExceptionCode.canceled ? null : 'Google sign-in failed: ${e.description ?? e.code.name}',
       );
+    } on DesktopSignInCancelled {
+      if (ref.mounted) state = const AccountState();
     } on FirebaseAuthException catch (e) {
       if (!ref.mounted) return;
       // Closing the Apple sheet surfaces as a cancel/unknown error — not worth an alert.

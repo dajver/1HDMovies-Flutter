@@ -79,6 +79,14 @@ class AccountScreen extends ConsumerWidget {
                 label: 'Sign in with Google',
               ),
             ),
+          if (s.signingIn && vm.canCancelSignIn)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Column(children: [
+                Text('Finish signing in in your browser.', style: Ios.subheadline.copyWith(color: Ios.gray)),
+                CupertinoButton(onPressed: vm.cancelSignIn, child: const Text('Cancel')),
+              ]),
+            ),
           if (vm.canSignInWithApple)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

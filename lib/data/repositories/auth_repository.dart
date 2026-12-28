@@ -2,6 +2,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:window_manager/window_manager.dart' as wm;
+
+import 'desktop_google_oauth.dart';
 
 /// Google / Apple → Firebase Auth. Same Firebase project as the native apps,
 /// so the same account gets the same uid (and the same synced data).
@@ -15,13 +18,22 @@ class AuthRepository {
   /// Firebase isn't initialized in unit tests; everything then reports "signed out".
   bool get _firebaseReady => Firebase.apps.isNotEmpty;
 
-  /// Native Google sign-in exists on Android, iOS and macOS. Windows needs a
-  /// browser-based OAuth flow (not implemented yet).
+  /// Native Google sign-in on Android, iOS and macOS; on Windows a browser
+  /// flow ([DesktopGoogleOAuth]).
   static bool get isGoogleSignInSupported =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS ||
-          defaultTargetPlatform == TargetPlatform.macOS);
+          defaultTargetPlatform == TargetPlatform.macOS ||
+          _usesBrowserGoogleSignIn);
+
+  static bool get _usesBrowserGoogleSignIn =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+  /// The browser flow can be abandoned (tab closed), so the UI offers Cancel.
+  static bool get canCancelGoogleSignIn => _usesBrowserGoogleSignIn;
+
+  void cancelGoogleSignIn() => DesktopGoogleOAuth.cancel();
 
   /// Native Sign in with Apple (iOS / macOS). Android and Windows would need
   /// Apple's web flow (a Services ID configured in Firebase), not set up yet.
@@ -37,6 +49,18 @@ class AuthRepository {
   Future<User> signInWithGoogle() async {
     if (!isGoogleSignInSupported) {
       throw UnsupportedError('Google sign-in is not available on this platform yet.');
+    }
+    if (_usesBrowserGoogleSignIn) {
+      final tokens = await DesktopGoogleOAuth.signIn();
+      // The browser has the focus now; bring the app back.
+      final window = wm.WindowManager.instance.getCurrent();
+      if (window != null) {
+        if (window.isMinimized) window.restore();
+        window.focus();
+      }
+      final credential = GoogleAuthProvider.credential(idToken: tokens.idToken, accessToken: tokens.accessToken);
+      final result = await FirebaseAuth.instance.signInWithCredential(credential);
+      return result.user!;
     }
     // Client IDs come from the platform config: GIDClientID in Info.plist
     // (iOS/macOS) and default_web_client_id from google-services.json (Android).

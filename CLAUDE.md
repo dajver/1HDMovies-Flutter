@@ -147,7 +147,11 @@ All use the same PlayerJS `file:` format (`UaflixParser.fileValue/parseMovie/par
   collapsed to the newest. `SyncController` syncs at launch, on sign-in, Sync Now, and on
   foreground if stale.
 - Auth: Google (Android/iOS/macOS native) and Apple (iOS/macOS; same team as the native
-  app so same Firebase uid). Windows: no sign-in (needs browser OAuth) → no sync.
+  app so same Firebase uid). Windows: Google via the browser (`DesktopGoogleOAuth`): opens
+  `https://hd-movies-df708.web.app/desktop-signin.html?port=&state=` (native repo
+  `hosting/public/`, Firebase JS SDK popup with the project's web client, config from
+  `/__/firebase/init.json`) → tokens in the fragment to `http://127.0.0.1:<port>/callback` →
+  `signInWithCredential`. No extra OAuth client or secrets.
 - Favorites keep the native document shape; opening a favorite refreshes its stored copy.
 - Continue Watching: started favorited shows (episode after the furthest watched, or the
   abandoned one), partially watched movies; ordered by last watched.
@@ -160,7 +164,7 @@ All use the same PlayerJS `file:` format (`UaflixParser.fileValue/parseMovie/par
 Share button (first toolbar item on details) shares
 `https://hd-movies-df708.web.app/<movie|series>/<slug>/` — never the 1hd URL (not ours, no
 AASA). That host is Firebase Hosting from the **native repo** (`hosting/public/`: AASA +
-an `index.html` with "Open in 1HD Movies" + "Watch on the website" buttons, no auto-redirect). Incoming: share-host links, `onehd://movie/<slug>/`,
+`desktop-signin.html` (Windows sign-in) + an `index.html` with "Open in 1HD Movies" + "Watch on the website" buttons, no auto-redirect). Incoming: share-host links, `onehd://movie/<slug>/`,
 `onehd://open?url=…`, plain site links → `DetailsScreen` pushed via the navigator key.
 - `app_links` plugin; Flutter's own deep linking disabled (`FlutterDeepLinkingEnabled` false in
   iOS Info.plist, `flutter_deeplinking_enabled` false in AndroidManifest) or it pushes
