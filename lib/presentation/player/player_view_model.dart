@@ -477,7 +477,14 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _player = player;
     _streamUrl = streamUrl;
     _streamHeaders = headers;
-    _video = VideoController(player);
+    _video = VideoController(
+      player,
+      // Android: mpv's vo=gpu can't create an EGL context on the surface Flutter
+      // (Impeller) hands out — video stays black. MediaCodec renders into it directly.
+      configuration: defaultTargetPlatform == TargetPlatform.android
+          ? const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')
+          : const VideoControllerConfiguration(),
+    );
     final link = contentLink;
     _lastLink = link;
 
@@ -499,8 +506,7 @@ class PlayerViewModel extends Notifier<PlayerState> {
         _updateNowPlaying();
         if (resumed || d <= Duration.zero) return;
         resumed = true;
-        final resumes = resumeAt != null && resumeAt < d - const Duration(seconds: 30);
-        if (resumes) await player.seek(resumeAt);
+        final resumes = resumeAt != null;
         // ⏮ / ⏭ was pressed in PiP: carry on in the floating window.
         final until = _continueInPipUntil;
         _continueInPipUntil = null;
@@ -545,7 +551,10 @@ class PlayerViewModel extends Notifier<PlayerState> {
     ]);
     _progressTimer = Timer.periodic(const Duration(seconds: 10), (_) => _saveProgress());
 
-    await player.open(Media(streamUrl, httpHeaders: headers));
+    // Resume via mpv's `start` rather than a seek once the duration is known: on
+    // Android media_kit re-seeks to the then-current position when the video
+    // surface attaches, which could undo that seek and restart from 0.
+    await player.open(Media(streamUrl, httpHeaders: headers, start: resumeAt));
     if (_speed != 1.0) await player.setRate(_speed);
 
     // "Show subtitles automatically": English if there is one, else the first track.
