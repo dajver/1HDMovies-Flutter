@@ -115,8 +115,8 @@ The app won't compile without `lib/firebase_options.dart`.
 - **Sync rules** (`data/repositories/cloud_sync_repository.dart`) are a port of
   iOS `FirebaseSyncService` and must stay identical: soft deletes
   (`deleted` + `updatedAt`), last-writer-wins per key, per-record ordered
-  writes. Synced: `favorites`, `watchedEpisodes`, `playbackProgress`.
-  Not touched: `watched`, `episodeSnapshots`, `showNotifications`.
+  writes. Synced: `favorites`, `watched`, `watchedEpisodes`,
+  `playbackProgress`, `episodeSnapshots`, `showNotifications`.
 - **Android Google sign-in** needs each signing key's SHA-1 on the Firebase
   Android app (debug key added). Add the release key's before shipping:
   `firebase apps:android:sha:create <app-id> <sha1>`.
