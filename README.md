@@ -9,6 +9,21 @@ every platform. Shared tokens and widgets live in `lib/presentation/common/ios_s
 "wide" (≥700pt, iPad / desktop) uses the iPad sizes and the side-by-side
 details layout.
 
+## Installing on Windows
+
+Open **PowerShell** (Start → type "PowerShell") and run:
+
+```powershell
+irm https://raw.githubusercontent.com/dajver/1HDMovies-Flutter/main/install.ps1 | iex
+```
+
+It downloads the latest build, installs it to `%LOCALAPPDATA%\1HD Movies`, adds
+**1HD Movies** to the Start menu and starts it. Run the same command again to update.
+No "Windows protected your PC" prompt this way (the app isn't code-signed).
+
+Downloaded the zip in a browser instead? Right-click it → **Properties** → tick
+**Unblock** → OK, then unzip — or click **More info → Run anyway** on the prompt.
+
 ## Features
 - Dashboard: featured carousel, Continue Watching, New Releases, Movies,
   TV Shows and genre rows; bell with new-episode notifications

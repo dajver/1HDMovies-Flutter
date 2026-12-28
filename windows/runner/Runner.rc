@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.dajver" "\0"
-            VALUE "FileDescription", "one_hd_movies" "\0"
+            VALUE "CompanyName", "dajver" "\0"
+            VALUE "FileDescription", "1HD Movies" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "one_hd_movies" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.dajver. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 dajver. All rights reserved." "\0"
             VALUE "OriginalFilename", "one_hd_movies.exe" "\0"
-            VALUE "ProductName", "one_hd_movies" "\0"
+            VALUE "ProductName", "1HD Movies" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

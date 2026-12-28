@@ -1,10 +1,15 @@
 name: Windows build
 
 # Builds the Windows app and uploads a zip that runs on a clean Windows 10/11
-# machine: unzip, then start "one_hd_movies.exe".
+# machine: unzip, then start "one_hd_movies.exe". Builds of main are also
+# published as a GitHub Release (public, stable download link used by
+# install.ps1): .../releases/latest/download/1HD-Movies-windows-x64.zip
 on:
   push:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -45,9 +50,24 @@ jobs:
           foreach ($dll in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
             Copy-Item "$env:WINDIR/System32/$dll" $out
           }
+          # Linker leftovers of the plugins; the app doesn't need them.
+          Get-ChildItem $out -Recurse -Include *.lib, *.exp | Remove-Item
 
       - uses: actions/upload-artifact@v4
         with:
           name: 1HD-Movies-windows-x64
           path: build/windows/x64/runner/Release/
           if-no-files-found: error
+
+      - name: Publish a GitHub Release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "1HD-Movies-windows-x64.zip"
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath $zip
+          $tag = "windows-${{ github.run_number }}"
+          gh release create $tag $zip --target "${{ github.sha }}" --latest `
+            --title "Windows build ${{ github.run_number }}" `
+            --notes "Install or update: see the README (Installing on Windows). Commit ${{ github.sha }}."

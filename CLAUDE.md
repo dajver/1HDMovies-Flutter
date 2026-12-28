@@ -211,6 +211,10 @@ without `firebase_options.dart`.
 ## CI (GitHub Actions)
 - `.github/workflows/windows.yml` (windows-latest): release build, MSVC runtime DLLs copied
   in, artifact `1HD-Movies-windows-x64` (unzip → `one_hd_movies.exe`), ~15–20 min.
+  `.lib`/`.exp` leftovers removed. Pushes to `main` also publish a GitHub Release `windows-<run>`
+  (marked latest) with `1HD-Movies-windows-x64.zip`; `install.ps1` (repo root, README
+  "Installing on Windows") fetches `releases/latest/download/…` with `curl.exe` (no Mark of the
+  Web → no SmartScreen prompt; the exe is unsigned) into `%LOCALAPPDATA%\1HD Movies`.
 - `.github/workflows/android.yml` (ubuntu, **Java 25** — AGP 9.3 lint crashes on Java 17):
   release APK, `--build-number=<run number>`, artifact `1HD-Movies-android`.
 - Both: on every push + `workflow_dispatch` (`gh workflow run windows.yml -R dajver/1HDMovies-Flutter --ref main`).
