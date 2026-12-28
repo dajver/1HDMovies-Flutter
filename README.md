@@ -35,7 +35,15 @@ details layout.
 
 - Picture in Picture: Android (system PiP, automatic when leaving the app),
   iOS / macOS (hand-off to AVKit's PiP from the PiP button), Windows (the
-  window becomes an always-on-top mini player)
+  window becomes an always-on-top mini player). macOS: bringing the app back
+  (Dock, ⌘-Tab, unhide) while in PiP moves the video back into the window
+- Mac media keys (F7 / F8 / F9, ⏮ ⏯ ⏭): play / pause even when the app isn't
+  focused or the video is in PiP; previous / next episode — from PiP the next
+  episode carries on in PiP
+- Sharing: the details screen's share button sends
+  `https://hd-movies-df708.web.app/<movie|series>/<slug>/` (same links as the
+  native app — they open the app when installed, else the website);
+  `onehd://` links and plain site links open the details screen too
 
 ## Architecture (MVVM + repositories, Riverpod)
 

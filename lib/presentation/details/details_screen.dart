@@ -1,8 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/deep_link.dart';
 import '../../domain/models.dart';
 import '../common/focusable.dart';
 import '../common/ios_style.dart';
@@ -27,6 +29,7 @@ class DetailsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: iosNavBar(context, title: d?.name ?? '', actions: [
+        if (d != null && DeepLink.shareUrl(url) != null) _ShareButton(details: d, url: DeepLink.shareUrl(url)!),
         if (d != null) _WatchedButton(link: d.link, onTap: vm.toggleWatched),
         if (d != null) _FavoriteButton(link: d.link, onTap: vm.toggleFavorite),
       ]),
@@ -40,6 +43,39 @@ class DetailsScreen extends ConsumerWidget {
             padding: EdgeInsets.only(top: 100),
             child: Align(alignment: Alignment.topCenter, child: Spinner()),
           ),
+      },
+    );
+  }
+}
+
+/// Shares our hosted link (opens the app when installed, else the website) —
+/// never the 1hd URL itself, which can't open the app.
+class _ShareButton extends StatelessWidget {
+  final MovieDetails details;
+  final Uri url;
+  const _ShareButton({required this.details, required this.url});
+
+  String get _message {
+    final year = RegExp(r'\b(19|20)\d{2}\b').firstMatch(details.release)?.group(0) ?? '';
+    final kind = details.type == MediaType.tvShow ? 'TV show' : 'movie';
+    return year.isEmpty ? 'Check out this $kind: ${details.name}' : 'Check out this $kind: ${details.name} ($year)';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BarIcon(
+      icon: CupertinoIcons.share,
+      tooltip: 'Share',
+      onTap: () {
+        // iPad / Mac anchor the share sheet to the button.
+        final box = context.findRenderObject() as RenderBox?;
+        final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+        SharePlus.instance.share(ShareParams(
+          text: '$_message\n$url',
+          subject: details.name,
+          title: details.name,
+          sharePositionOrigin: origin,
+        ));
       },
     );
   }

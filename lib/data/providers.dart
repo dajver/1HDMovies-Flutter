@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'network/html_client.dart';
+import 'platform/media_keys_service.dart';
 import 'platform/pip_service.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/catalog_repository.dart';
@@ -35,6 +36,9 @@ final htmlClientProvider = Provider<HtmlClient>((ref) {
 
 // Platform
 final pipServiceProvider = Provider((ref) => PipService());
+
+/// Mac media keys (⏮ ⏯ ⏭) for the player.
+final mediaKeysServiceProvider = Provider((ref) => MediaKeysService());
 
 /// Whether the app is in the Picture-in-Picture window right now.
 final inPipProvider = StreamProvider<bool>((ref) {

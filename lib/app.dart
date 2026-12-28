@@ -1,8 +1,13 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/deep_link.dart';
 import 'data/providers.dart';
+import 'presentation/details/details_screen.dart';
 import 'presentation/common/ios_style.dart';
 import 'presentation/common/sync_controller.dart';
 import 'presentation/notifications/notifications_view_model.dart';
@@ -17,13 +22,39 @@ class OneHdApp extends ConsumerStatefulWidget {
 
 class _OneHdAppState extends ConsumerState<OneHdApp> {
   late final AppLifecycleListener _lifecycle;
+  final _navigator = GlobalKey<NavigatorState>();
+  StreamSubscription<Uri>? _links;
 
   @override
   void initState() {
     super.initState();
     // Back in the foreground: pick up what other devices did meanwhile.
     _lifecycle = AppLifecycleListener(onResume: () => ref.read(syncControllerProvider.notifier).syncIfStale());
+    _listenForDeepLinks();
     _startup();
+  }
+
+  /// Shared links (`https://hd-movies-df708.web.app/movie/…`, `onehd://…`)
+  /// open that movie / show on top of whatever is on screen (Back returns
+  /// there). The stream also delivers the link that launched the app.
+  void _listenForDeepLinks() {
+    try {
+      _links = AppLinks().uriLinkStream.listen(_openDeepLink, onError: (Object e) => debugPrint('[deeplink] $e'));
+    } catch (e) {
+      debugPrint('[deeplink] unavailable: $e');
+    }
+  }
+
+  void _openDeepLink(Uri uri) {
+    final details = DeepLink.detailsUrl(uri);
+    if (details == null) return;
+    // A cold launch can deliver the link before the navigator exists.
+    void push() => _navigator.currentState?.push(CupertinoPageRoute(builder: (_) => DetailsScreen(url: details)));
+    if (_navigator.currentState != null) {
+      push();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => push());
+    }
   }
 
   /// Like the iOS app's launch task: sync first (if signed in), then look for
@@ -41,6 +72,7 @@ class _OneHdAppState extends ConsumerState<OneHdApp> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _links?.cancel();
     super.dispose();
   }
 
@@ -54,6 +86,7 @@ class _OneHdAppState extends ConsumerState<OneHdApp> {
     });
 
     return MaterialApp(
+      navigatorKey: _navigator,
       title: '1HD Movies',
       debugShowCheckedModeBanner: false,
       // Same look as the SwiftUI app on every platform: pure black, iOS system

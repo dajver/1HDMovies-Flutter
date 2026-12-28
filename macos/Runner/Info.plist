@@ -28,6 +28,16 @@
 				<string>com.googleusercontent.apps.449601530103-1bd6anhf0s9m7aqhckga2i4nevlhbico</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>Shared links</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>onehd</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>

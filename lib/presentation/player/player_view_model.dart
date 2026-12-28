@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../core/site_domain.dart';
+import '../../data/platform/media_keys_service.dart';
 import '../../data/platform/pip_service.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/progress_repository.dart';
@@ -152,6 +153,20 @@ class PlayerViewModel extends Notifier<PlayerState> {
   late PipService _pip;
   bool _pipSupported = false;
 
+  late MediaKeysService _mediaKeys;
+
+  /// Set when ⏮ / ⏭ is pressed while in PiP (Mac media keys), so the next
+  /// episode reopens straight into the floating window. Expires so a failed
+  /// stream load can't make a much later start jump into PiP unexpectedly.
+  DateTime? _continueInPipUntil;
+
+  /// ⏮ / ⏭ from PiP: the hand-back position is applied here, not resumed.
+  bool _leavingPipForEpisode = false;
+
+  /// Where the native PiP player stopped, saved as the old episode's progress
+  /// (media_kit's own position may not have caught up with the seek yet).
+  Duration? _progressPositionOverride;
+
   /// Shows the PiP button (once the platform has confirmed support).
   bool get pipSupported => _pipSupported;
 
@@ -184,14 +199,19 @@ class PlayerViewModel extends Notifier<PlayerState> {
     if (target < Duration.zero) target = Duration.zero;
     if (p.state.duration > Duration.zero && target > p.state.duration) target = p.state.duration;
     await p.seek(target);
+    _updateNowPlaying();
   }
 
-  Future<void> seekTo(Duration to) async => _player?.seek(to);
+  Future<void> seekTo(Duration to) async {
+    await _player?.seek(to);
+    _updateNowPlaying();
+  }
 
   /// Kept for the rest of the session's items (like iOS `currentSpeed`).
   Future<void> setSpeed(double rate) async {
     _speed = rate;
     await _player?.setRate(rate);
+    _updateNowPlaying();
   }
 
   bool get isShow => args.episodes.isNotEmpty;
@@ -220,7 +240,7 @@ class PlayerViewModel extends Notifier<PlayerState> {
     // iOS / macOS: the native PiP player ended — continue here from its position.
     final handBack = _pip.handBacks.listen((b) async {
       final p = _player;
-      if (p == null) return;
+      if (p == null || _leavingPipForEpisode) return;
       await p.seek(b.position);
       if (b.playing) await p.play();
     });
@@ -229,8 +249,17 @@ class PlayerViewModel extends Notifier<PlayerState> {
       _pipSupported = true;
       state = state.copyWith(); // rebuild so the PiP button appears
     });
+    _mediaKeys = ref.read(mediaKeysServiceProvider);
+    final mediaKeys = _mediaKeys.keys.listen(_onMediaKey);
+    // `state` doesn't exist yet inside build(): use the starting episode.
+    _mediaKeys.activate(
+      hasPrevious: isShow && args.episodeIndex > 0,
+      hasNext: isShow && args.episodeIndex < args.episodes.length - 1,
+    );
     ref.onDispose(() {
       handBack.cancel();
+      mediaKeys.cancel();
+      _mediaKeys.deactivate();
       _pip.setAutoEnter(false);
       _cancelDetection();
       _releasePlayer();
@@ -460,10 +489,18 @@ class PlayerViewModel extends Notifier<PlayerState> {
     final resumeAt = startAt ?? _progress.position(link);
     var resumed = false;
     _subs.addAll([
-      player.stream.duration.listen((d) {
+      player.stream.duration.listen((d) async {
+        _updateNowPlaying();
         if (resumed || d <= Duration.zero) return;
         resumed = true;
-        if (resumeAt != null && resumeAt < d - const Duration(seconds: 30)) player.seek(resumeAt);
+        final resumes = resumeAt != null && resumeAt < d - const Duration(seconds: 30);
+        if (resumes) await player.seek(resumeAt);
+        // ⏮ / ⏭ was pressed in PiP: carry on in the floating window.
+        final until = _continueInPipUntil;
+        _continueInPipUntil = null;
+        if (until != null && DateTime.now().isBefore(until) && ref.mounted && _player == player) {
+          await enterPip(at: resumes ? resumeAt : null);
+        }
       }),
       // Several audio renditions in one stream → offer them in the Audio picker
       // and re-apply the language picked last time.
@@ -491,7 +528,10 @@ class PlayerViewModel extends Notifier<PlayerState> {
         if (pos >= WatchedRepository.threshold) ref.read(watchedProvider.notifier).markWatched(link);
       }),
       // While playing, leaving the app goes to PiP with the video's aspect ratio.
-      player.stream.playing.listen((playing) => _updateAutoPip(player, playing)),
+      player.stream.playing.listen((playing) {
+        _updateAutoPip(player, playing);
+        _updateNowPlaying();
+      }),
       player.stream.width.listen((_) => _updateAutoPip(player, player.state.playing)),
       player.stream.completed.listen((done) {
         if (done && hasNext) goToEpisode(state.episodeIndex + 1);
@@ -514,7 +554,61 @@ class PlayerViewModel extends Notifier<PlayerState> {
     if (!isShow || index < 0 || index >= args.episodes.length) return;
     _saveProgress();
     state = state.copyWith(episodeIndex: index);
+    _updateNowPlaying();
     _loadServers();
+  }
+
+  // -------------------------------------------------------------- media keys
+
+  void _onMediaKey(MediaKey key) {
+    final p = _player;
+    switch (key) {
+      case MediaKey.togglePlayPause:
+        togglePlay();
+      case MediaKey.play:
+        if (p != null && !p.state.playing) p.play();
+      case MediaKey.pause:
+        p?.pause();
+      case MediaKey.previous:
+        if (hasPrevious) _episodeFromMediaKey(state.episodeIndex - 1);
+      case MediaKey.next:
+        if (hasNext) _episodeFromMediaKey(state.episodeIndex + 1);
+    }
+  }
+
+  /// ⏮ / ⏭. In PiP the floating window closes first (the next episode's PiP
+  /// can only start from a visible window, so the app comes back), its
+  /// position is saved for this episode, and the next one goes straight
+  /// back into PiP once it loads — which collapses the app again.
+  Future<void> _episodeFromMediaKey(int index) async {
+    if (PipService.isHandOff && _pip.inPip) {
+      _continueInPipUntil = DateTime.now().add(const Duration(seconds: 60));
+      _leavingPipForEpisode = true;
+      final handBack = _pip.handBacks.first
+          .then<PipHandBack?>((b) => b)
+          .timeout(const Duration(seconds: 3), onTimeout: () => null);
+      await _pip.exit();
+      final b = await handBack;
+      _leavingPipForEpisode = false;
+      if (!ref.mounted) return;
+      if (b != null) _progressPositionOverride = b.position;
+    }
+    goToEpisode(index);
+  }
+
+  /// Now Playing info for the Mac media keys (no-op elsewhere).
+  void _updateNowPlaying() {
+    if (!MediaKeysService.supported || !ref.mounted) return;
+    final p = _player;
+    _mediaKeys.update(
+      title: label,
+      position: p?.state.position ?? Duration.zero,
+      duration: p?.state.duration ?? Duration.zero,
+      playing: p?.state.playing ?? false,
+      rate: _speed,
+      hasPrevious: hasPrevious,
+      hasNext: hasNext,
+    );
   }
 
   Future<void> selectSubtitle(SubtitleInfo? s) async {
@@ -531,7 +625,7 @@ class PlayerViewModel extends Notifier<PlayerState> {
     if (p == null || p.state.duration <= Duration.zero) return;
     _progress.save(
       _lastLink,
-      p.state.position,
+      _progressPositionOverride ?? p.state.position,
       p.state.duration,
       title: isShow ? '' : args.title,
       thumbnail: isShow ? '' : args.thumbnail,
@@ -554,7 +648,8 @@ class PlayerViewModel extends Notifier<PlayerState> {
 
   /// The PiP button. iOS / macOS: media_kit pauses and a native player takes
   /// over in the PiP window; on failure playback simply continues here.
-  Future<void> enterPip() async {
+  /// [at] overrides the current position (right after a seek it may lag).
+  Future<void> enterPip({Duration? at}) async {
     final p = _player;
     if (p == null) return;
     if (!PipService.isHandOff) {
@@ -566,7 +661,7 @@ class PlayerViewModel extends Notifier<PlayerState> {
     final wasPlaying = p.state.playing;
     await p.pause();
     final ok = await _pip.enter(
-      source: PipSource(url: url, headers: _streamHeaders, position: p.state.position, rate: _speed),
+      source: PipSource(url: url, headers: _streamHeaders, position: at ?? p.state.position, rate: _speed),
     );
     if (!ok && wasPlaying) await p.play();
   }
@@ -576,6 +671,7 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _saveProgress(force: true);
     _progressTimer?.cancel();
     _progressTimer = null;
+    _progressPositionOverride = null;
     final subs = List.of(_subs);
     _subs.clear();
     for (final s in subs) {
