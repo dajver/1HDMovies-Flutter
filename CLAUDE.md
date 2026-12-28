@@ -18,7 +18,7 @@ iOS colors, glass toolbar buttons, iOS page transitions).
   `com.dajver.one_hd_movies`. Separate from the native app, so both can be installed.
 
 ## Commands
-- `dart analyze` (keep at "No issues found") · `flutter test` (~99 offline tests)
+- `dart analyze` (keep at "No issues found") · `flutter test` (~101 offline tests)
 - Live-site tests (skipped by default): `flutter test test/live_site_test.dart --run-skipped -t live`
   (`--plain-name "Ukrainian dub"` for just the dub sites)
 - Compile checks without signing: `flutter build ios --debug --no-codesign`;
@@ -233,7 +233,8 @@ without `firebase_options.dart`.
   Developer ID + notarization for wide distribution).
 
 ## Tests
-`test/data/` (site/dub parsers, deep links, site domain, cloud sync with fake_cloud_firestore),
+`test/data/` (site/dub parsers, deep links, site domain, cloud sync with fake_cloud_firestore,
+Windows Google sign-in loopback handshake with a fake url_launcher),
 `test/presentation/` (view models with fakes in `fakes.dart`, widget tests for controls,
 grids, action sheets), `test/live_site_test.dart` (tag `live`). Player view-model tests run
 as Android, so macOS-only paths (media keys) aren't covered.
