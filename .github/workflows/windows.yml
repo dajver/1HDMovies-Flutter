@@ -1,0 +1,53 @@
+name: Windows build
+
+# Builds the Windows app and uploads a zip that runs on a clean Windows 10/11
+# machine: unzip, then start "one_hd_movies.exe".
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+
+      # lib/firebase_options.dart is git-ignored (Firebase keys); it is kept
+      # as the FIREBASE_OPTIONS_DART secret (base64 of the file).
+      - name: Restore Firebase options
+        shell: bash
+        env:
+          FIREBASE_OPTIONS_DART: ${{ secrets.FIREBASE_OPTIONS_DART }}
+        run: |
+          if [ -z "$FIREBASE_OPTIONS_DART" ]; then
+            echo "::error::Add the FIREBASE_OPTIONS_DART secret (base64 of lib/firebase_options.dart)"
+            exit 1
+          fi
+          echo "$FIREBASE_OPTIONS_DART" | base64 -d > lib/firebase_options.dart
+
+      - run: flutter pub get
+
+      - run: flutter build windows --release
+
+      # Flutter apps need the MSVC runtime; ship it next to the exe so the app
+      # starts on machines without the Visual C++ Redistributable.
+      - name: Bundle the Visual C++ runtime
+        shell: pwsh
+        run: |
+          $out = "build/windows/x64/runner/Release"
+          foreach ($dll in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
+            Copy-Item "$env:WINDIR/System32/$dll" $out
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 1HD-Movies-windows-x64
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: error
