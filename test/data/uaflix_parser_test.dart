@@ -60,4 +60,25 @@ void main() {
     expect(eps.first.dub, 'багатоголосий закадровий');
     expect(eps[1].url, 'https://z/s01e02/index.m3u8');
   });
+
+  group('per-episode show pages (newer UAFLIX layout)', () {
+    const show = '<a href="https://uafix.net/serials/jastrub/season-01-episode-01/">1</a>'
+        '<a href="/serials/jastrub/season-01-episode-02/">2</a>';
+
+    test('detects the layout; episode URL from the link, else built', () {
+      expect(UaflixParser.hasEpisodePages(show), isTrue);
+      expect(UaflixParser.hasEpisodePages('<iframe src="https://zetvideo.net/serial/1"></iframe>'), isFalse);
+      const base = 'https://uafix.net/serials/jastrub/';
+      expect(UaflixParser.episodePageUrl(show, base, 1, 2), 'https://uafix.net/serials/jastrub/season-01-episode-02/');
+      expect(UaflixParser.episodePageUrl(show, base, 2, 7), 'https://uafix.net/serials/jastrub/season-02-episode-07/');
+    });
+
+    test('dub players only: the "(субтитри)" tab is skipped', () {
+      const page = '<div class="fplayer tabs-box"><div class="tabs-sel">'
+          '<span class="tabs-link">Плеєр 1</span><span class="tabs-link">Плеєр 2 (субтитри)</span></div>'
+          '<div class="tabs-b video-box"><iframe src="https://zetvideo.net/vod/60629"></iframe></div>'
+          '<div class="tabs-b video-box" style="display: none;"><iframe src="https://ashdi.vip/vod/270689"></iframe></div></div>';
+      expect(UaflixParser.dubEmbeds(page), ['https://zetvideo.net/vod/60629']);
+    });
+  });
 }

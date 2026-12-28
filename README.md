@@ -24,7 +24,7 @@ details layout.
 - New-episode notifications for favorited shows (checked every 6 h); a show
   marked watched comes back when a new season arrives
 - Player (iOS-style controls): server list with automatic fallback,
-  subtitles (styled in Settings), speed, Ukrainian dub (UAFLIX) + Audio
+  subtitles (styled in Settings), speed, Ukrainian dub (UAFLIX, then UASerials, then UKRFLIX) + Audio
   picker, ±10 s buttons and double-tap seeking, previous / next episode,
   auto-advance, resume, episodes marked watched after 5 minutes
 - Google and Apple sign-in + cloud sync of favorites, watched marks, resume

@@ -67,6 +67,28 @@ void main() {
     expect(await dubs.dubs(const WatchPageInfo(title: 'Zzqx Nonexistent Title', year: 2020)), isEmpty);
   });
 
+  test('Ukrainian dub (UAFLIX): a show with one page per episode', () async {
+    final episode = await dubs.dubs(const WatchPageInfo(title: 'The Hawk', year: 2026, season: 1, episode: 2));
+    expect(episode, isNotEmpty);
+    expect(episode.first.streamUrl, contains('.m3u8'));
+  });
+
+  test('Ukrainian dub (UKRFLIX, via its sitemaps): a series episode', () async {
+    final ukrflix = DubRepository(client, sites: const [DubSite.ukrflix]);
+    final episode = await ukrflix.dubs(const WatchPageInfo(title: 'The Innocent', year: 2021, season: 1, episode: 2));
+    expect(episode, isNotEmpty);
+  });
+
+  test('Ukrainian dub (UASerials, the fallback): a movie and a series episode', () async {
+    final uaserials = DubRepository(client, sites: const [DubSite.uaserials]);
+    final movie = await uaserials.dubs(const WatchPageInfo(title: 'The Punisher', year: 1989));
+    expect(movie, isNotEmpty);
+    expect(movie.first.referer, 'https://hdvbua.pro/');
+    final episode = await uaserials.dubs(const WatchPageInfo(title: 'Breaking Bad', year: 2008, season: 3, episode: 2));
+    expect(episode, isNotEmpty);
+    expect(episode.every((d) => !d.name.toLowerCase().contains('субтитр')), isTrue);
+  });
+
   test('movie details + servers', () async {
     final m = (await catalog.listing(ListingSource.movies, 1)).first;
     final d = await titles.details(m.link);

@@ -358,10 +358,16 @@ class PlayerViewModel extends Notifier<PlayerState> {
     // The original's subtitles are timed to another release — none for dubs.
     await _startPlayback(
       dub.streamUrl,
-      {'Referer': dub.referer, 'Origin': 'https://uafix.net', 'User-Agent': Config.userAgent},
+      {'Referer': dub.referer, 'Origin': _origin(dub.referer), 'User-Agent': Config.userAgent},
       const [],
       startAt: startAt,
     );
+  }
+
+  /// `https://host` of a Referer (each dub site's embed host wants its own).
+  static String _origin(String referer) {
+    final u = Uri.tryParse(referer);
+    return u == null || u.host.isEmpty ? referer : '${u.scheme}://${u.host}';
   }
 
   /// Position to start at instead of the saved resume point (audio switch).

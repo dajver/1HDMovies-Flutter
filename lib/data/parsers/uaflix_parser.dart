@@ -64,9 +64,36 @@ abstract final class UaflixParser {
   static bool _isLetterOrDigit(String ch) => RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(ch);
 
   static const _diacritics = {
-    'à': 'a', 'á': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'å': 'a', 'ç': 'c', 'è': 'e', 'é': 'e', 'ê': 'e',
-    'ë': 'e', 'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i', 'ñ': 'n', 'ò': 'o', 'ó': 'o', 'ô': 'o', 'õ': 'o',
-    'ö': 'o', 'ø': 'o', 'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u', 'ý': 'y', 'ÿ': 'y', 'š': 's', 'ž': 'z',
+    'à': 'a',
+    'á': 'a',
+    'â': 'a',
+    'ã': 'a',
+    'ä': 'a',
+    'å': 'a',
+    'ç': 'c',
+    'è': 'e',
+    'é': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'ì': 'i',
+    'í': 'i',
+    'î': 'i',
+    'ï': 'i',
+    'ñ': 'n',
+    'ò': 'o',
+    'ó': 'o',
+    'ô': 'o',
+    'õ': 'o',
+    'ö': 'o',
+    'ø': 'o',
+    'ù': 'u',
+    'ú': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ý': 'y',
+    'ÿ': 'y',
+    'š': 's',
+    'ž': 'z',
   };
 
   static String _stripDiacritics(String s) => s.split('').map((c) => _diacritics[c] ?? c).join();
@@ -74,11 +101,11 @@ abstract final class UaflixParser {
   /// Search results whose "Українська назва / English Title" heading has a part
   /// that matches [wanted] exactly (the site's search itself is fuzzy).
   static List<String> searchCandidates(String html, String wanted) => [
-        for (final a in html_parser.parse(html).querySelectorAll('a.sres-wrap'))
-          if ((a.attributes['href'] ?? '').isNotEmpty &&
-              (a.querySelector('h2')?.text ?? '').split(' / ').map(normalize).contains(wanted))
-            a.attributes['href']!,
-      ];
+    for (final a in html_parser.parse(html).querySelectorAll('a.sres-wrap'))
+      if ((a.attributes['href'] ?? '').isNotEmpty &&
+          (a.querySelector('h2')?.text ?? '').split(' / ').map(normalize).contains(wanted))
+        a.attributes['href']!,
+  ];
 
   /// The details page states the year in its meta tags ("Початок (фільм 2010)").
   /// Unknown on either side → accept.
@@ -104,6 +131,47 @@ abstract final class UaflixParser {
     return null;
   }
 
+  /// Newer shows have no season playlist: each episode is its own page
+  /// (`<show>/season-01-episode-02/`) with ordinary `/vod/` players.
+  static bool hasEpisodePages(String showPage) => _episodeLink.hasMatch(showPage);
+
+  static final _episodeLink = RegExp(r'''href=["'][^"']*/season-\d+-episode-\d+/?["']''');
+
+  /// That episode's page: the show page's own link when there is one, else the
+  /// site's usual `season-SS-episode-EE/` path under [showUrl].
+  static String episodePageUrl(String showPage, String showUrl, int season, int episode) {
+    final link = RegExp('href=["\']([^"\']*/season-0*$season-episode-0*$episode/?)["\']')
+        .firstMatch(showPage)
+        ?.group(1);
+    if (link != null) return link.startsWith('http') ? link : 'https://uafix.net$link';
+    String two(int n) => n.toString().padLeft(2, '0');
+    final base = showUrl.endsWith('/') ? showUrl : '$showUrl/';
+    return '${base}season-${two(season)}-episode-${two(episode)}/';
+  }
+
+  /// The `/vod/` players of a page, minus subtitle-only ones: player tabs
+  /// («Плеєр 1», «Плеєр 2 (субтитри)») pair up with the `.tabs-b` boxes in
+  /// order.
+  static List<String> dubEmbeds(String page) {
+    final doc = html_parser.parse(page);
+    final labels = doc.querySelectorAll('.tabs-sel .tabs-link').map((e) => e.text).toList();
+    final boxes = doc.querySelectorAll('.tabs-b');
+    final out = <String>[];
+    if (boxes.isNotEmpty) {
+      for (var i = 0; i < boxes.length; i++) {
+        if (i < labels.length && isSubtitlesOnly(labels[i])) continue;
+        final src = boxes[i].querySelector('iframe[src*="/vod/"]')?.attributes['src'];
+        if (src != null) out.add(src.startsWith('//') ? 'https:$src' : src);
+      }
+      return out;
+    }
+    for (final f in doc.querySelectorAll('iframe[src*="/vod/"]')) {
+      final src = f.attributes['src']!;
+      out.add(src.startsWith('//') ? 'https:$src' : src);
+    }
+    return out;
+  }
+
   /// The player config's `file:` value — a URL (movies) or a JSON playlist (series).
   static String? fileValue(String html) {
     final m = RegExp(r'''file\s*:\s*(['"])''').firstMatch(html);
@@ -123,18 +191,25 @@ abstract final class UaflixParser {
   static String? streamUrl(String file) =>
       RegExp(r'''https?://[^\s,\[\]"']+\.m3u8[^\s,\[\]"']*''').firstMatch(file)?.group(0);
 
-  static List<DubSource> parseMovie(String file) {
+  /// [referer] is the embed host's (sent with the stream requests).
+  static List<DubSource> parseMovie(String file, {String referer = referer}) {
     if (file.startsWith('[')) {
       return [
         for (final (path, url) in _leaves(file))
-          DubSource(name: displayName(path.join(' · ')), streamUrl: url, referer: referer),
+          if (!isSubtitlesOnly(path.join(' ')))
+            DubSource(name: displayName(path.join(' · ')), streamUrl: url, referer: referer),
       ];
     }
     final url = streamUrl(file);
     return url == null ? const [] : [DubSource(name: displayName(''), streamUrl: url, referer: referer)];
   }
 
-  /// `dub → Сезон N → Серія N → .m3u8`; the season folder is optional (→ 1).
+  /// A "Субтитри" folder is the original audio with Ukrainian subtitles — not a dub.
+  static bool isSubtitlesOnly(String dub) => RegExp(r'субтитр', caseSensitive: false).hasMatch(dub);
+
+  /// `dub → Сезон N → Серія N → .m3u8` (UAFLIX) or `N сезон → dub → N серія`
+  /// (hdvbua); the season folder is optional (→ 1). Subtitle-only folders are
+  /// skipped.
   static List<DubEpisodeStream> parsePlaylist(String file) {
     if (!file.startsWith('[')) return const [];
     final result = <DubEpisodeStream>[];
@@ -145,14 +220,17 @@ abstract final class UaflixParser {
       var season = 1;
       final dubParts = <String>[];
       for (final part in path.sublist(0, path.length - 1)) {
-        final s = RegExp(r'(?:сезон|season)\s*(\d+)', caseSensitive: false).firstMatch(part);
+        final s = RegExp(r'(?:сезон|season)\s*(\d+)|(\d+)\s*(?:сезон|season)', caseSensitive: false).firstMatch(part);
         if (s != null) {
-          season = int.parse(s.group(1)!);
+          season = int.parse(s.group(1) ?? s.group(2)!);
         } else {
           dubParts.add(part);
         }
       }
-      result.add(DubEpisodeStream(dub: dubParts.join(' · '), season: season, episode: int.parse(ep.group(1)!), url: url));
+      if (isSubtitlesOnly(dubParts.join(' '))) continue;
+      result.add(
+        DubEpisodeStream(dub: dubParts.join(' · '), season: season, episode: int.parse(ep.group(1)!), url: url),
+      );
     }
     return result;
   }
