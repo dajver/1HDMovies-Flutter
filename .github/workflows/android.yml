@@ -36,6 +36,17 @@ jobs:
           fi
           echo "$FIREBASE_OPTIONS_DART" | base64 -d > lib/firebase_options.dart
 
+      # android/app/google-services.json is git-ignored too: GOOGLE_SERVICES_JSON.
+      - name: Restore google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::Add the GOOGLE_SERVICES_JSON secret (base64 of android/app/google-services.json)"
+            exit 1
+          fi
+          echo "$GOOGLE_SERVICES_JSON" | base64 -d > android/app/google-services.json
+
       # Release builds are signed with the debug key (android/app/build.gradle.kts).
       # Using the same debug key as local builds keeps the signature stable, so
       # new CI builds install over old ones and Google sign-in works (its SHA-1
