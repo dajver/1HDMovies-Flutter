@@ -194,7 +194,12 @@ AASA). That host is Firebase Hosting from the **native repo** (`hosting/public/`
   capability yet, so signed builds with it fail ("Provisioning profile … doesn't include the
   Associated Domains capability"). Enable it in the developer portal (Xcode → Signing &
   Capabilities) — don't do that for the user without asking (changes their Apple account).
-- macOS entitlements also carry Apple sign-in, sandbox, network client and keychain groups.
+- macOS entitlements carry sandbox, network client and keychain groups; Apple sign-in only in
+  `DebugProfile.entitlements`: Developer ID profiles can't have Sign in with Apple, so macOS release
+  builds hide the Apple button (`AuthRepository.isAppleSignInSupported`, `kReleaseMode`).
+- Sharing the Mac app: Xcode → Product → Archive (open `macos/Runner.xcworkspace`, run a `flutter build macos`
+  first) → Distribute App → Direct Distribution (Developer ID + notarization). Notarization requires
+  `ENABLE_HARDENED_RUNTIME = YES`, set on the Runner target's Release config only.
 - Dock showing an old icon = icon cache: `lsregister -f <app>`, relaunch, `killall Dock`.
 
 ## Native code

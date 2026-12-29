@@ -27,8 +27,7 @@ class AuthRepository {
           defaultTargetPlatform == TargetPlatform.macOS ||
           _usesBrowserGoogleSignIn);
 
-  static bool get _usesBrowserGoogleSignIn =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+  static bool get _usesBrowserGoogleSignIn => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
   /// The browser flow can be abandoned (tab closed), so the UI offers Cancel.
   static bool get canCancelGoogleSignIn => _usesBrowserGoogleSignIn;
@@ -37,8 +36,12 @@ class AuthRepository {
 
   /// Native Sign in with Apple (iOS / macOS). Android and Windows would need
   /// Apple's web flow (a Services ID configured in Firebase), not set up yet.
+  /// macOS release builds are shared Developer ID-signed, and Developer ID
+  /// profiles can't carry the Sign in with Apple entitlement (it's absent from
+  /// `macos/Runner/Release.entitlements`), so there it's debug/profile only.
   static bool get isAppleSignInSupported =>
-      !kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS);
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS || (defaultTargetPlatform == TargetPlatform.macOS && !kReleaseMode));
 
   User? get currentUser => _firebaseReady ? FirebaseAuth.instance.currentUser : null;
   String? get uid => currentUser?.uid;
