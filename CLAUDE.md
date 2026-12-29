@@ -48,7 +48,8 @@ data/repositories/   remote: catalog, title, stream, dub · local+synced: favori
                      search_history, auth, cloud_sync
 data/sync/           sync_collection.dart (Firestore names), synced_store.dart (records +
                      tombstones), link_migration.dart
-data/platform/       pip_service.dart, media_keys_service.dart (channels "onehd/pip", "onehd/media_keys")
+data/platform/       pip_service.dart, media_keys_service.dart (channels "onehd/pip", "onehd/media_keys"),
+                     keep_awake_service.dart (wakelock_plus)
 data/providers.dart  every repository/service is a Provider (tests override them)
 presentation/        <feature>_view_model.dart (Notifier + immutable state) + <feature>_screen.dart
   common/            ios_style.dart (Ios tokens, pushIos, iosNavBar, BarIcon, GlassCircleButton,
@@ -100,6 +101,10 @@ presentation/        <feature>_view_model.dart (Notifier + immutable state) + <f
    auto-next on completion, speed 0.5–2×, subtitles (auto-on per SubtitleStyle, English first),
    Audio picker = Ukrainian dubs + the stream's own audio renditions (preferred dub /
    language remembered in SettingsRepository).
+- **Screen stays on** while playing: `PlayerViewModel` toggles `KeepAwakeService` from its player's
+  `playing` stream and off in `_releasePlayer`. media_kit's own `Video(wakelock:)` is turned off —
+  it tracks only the player it was built with and its global counter drifted as players/views were
+  recreated, so laptops' displays slept mid-film. Hand-off PiP pauses media_kit → AVPlayer keeps it on.
 - Controls (`player_controls.dart`): port of iOS CustomPlayerViewController. Keys: Space,
   ←/→ ±10 s, Esc; TV remote: hidden controls → ←/→ seek, OK/↑/↓ show; double-tap sides ±10 s.
 - **PiP**: Android = system PiP of the whole activity (auto on leaving while playing,

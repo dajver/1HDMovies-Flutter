@@ -60,11 +60,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             ? _MiniPlayer(video: video, state: s, vm: vm)
             : PipService.isHandOff
             ? Center(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.picture_in_picture_alt_rounded, size: 56, color: Colors.white38),
-                  const SizedBox(height: 12),
-                  Text('Playing in Picture in Picture', style: Ios.body.copyWith(color: Colors.white54)),
-                ]),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.picture_in_picture_alt_rounded, size: 56, color: Colors.white38),
+                    const SizedBox(height: 12),
+                    Text('Playing in Picture in Picture', style: Ios.body.copyWith(color: Colors.white54)),
+                  ],
+                ),
               )
             : _VideoView(video: video, state: s, vm: vm, controls: false),
       );
@@ -80,12 +83,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               top: 0,
               width: 2,
               height: 2,
-              child: _StreamDetector(key: ValueKey(s.detectorKey), embedUrl: s.server!.embedUrl, referer: vm.contentLink, vm: vm),
+              child: _StreamDetector(
+                key: ValueKey(s.detectorKey),
+                embedUrl: s.server!.embedUrl,
+                referer: vm.contentLink,
+                vm: vm,
+              ),
             ),
           if (s.phase == PlayerPhase.playing && video != null)
-            Positioned.fill(child: _VideoView(video: video, state: s, vm: vm))
+            Positioned.fill(
+              child: _VideoView(video: video, state: s, vm: vm),
+            )
           else
-            Positioned.fill(child: _LoadingOverlay(state: s, vm: vm)),
+            Positioned.fill(
+              child: _LoadingOverlay(state: s, vm: vm),
+            ),
         ],
       ),
     );
@@ -94,19 +106,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
 /// Toolbar buttons shared by the video controls and the loading overlay.
 List<Widget> _episodeButtons(PlayerViewModel vm) => [
-      if (vm.isShow) ...[
-        IconButton(
-          tooltip: 'Previous episode',
-          icon: const Icon(Icons.skip_previous, color: Colors.white),
-          onPressed: vm.hasPrevious ? vm.previousEpisode : null,
-        ),
-        IconButton(
-          tooltip: 'Next episode',
-          icon: const Icon(Icons.skip_next, color: Colors.white),
-          onPressed: vm.hasNext ? vm.nextEpisode : null,
-        ),
-      ],
-    ];
+  if (vm.isShow) ...[
+    IconButton(
+      tooltip: 'Previous episode',
+      icon: const Icon(Icons.skip_previous, color: Colors.white),
+      onPressed: vm.hasPrevious ? vm.previousEpisode : null,
+    ),
+    IconButton(
+      tooltip: 'Next episode',
+      icon: const Icon(Icons.skip_next, color: Colors.white),
+      onPressed: vm.hasNext ? vm.nextEpisode : null,
+    ),
+  ],
+];
 
 class _VideoView extends StatelessWidget {
   final VideoController video;
@@ -123,6 +135,9 @@ class _VideoView extends StatelessWidget {
           child: Video(
             controller: video,
             controls: NoVideoControls,
+            // PlayerViewModel keeps the screen on (KeepAwakeService); media_kit's
+            // own wakelock would switch it off whenever this view is rebuilt.
+            wakelock: false,
             // Sizes are screen points, like iOS (media_kit would scale by video area).
             subtitleViewConfiguration: SubtitleViewConfiguration(
               style: subtitleTextStyle(vm.subtitleStyle),
@@ -163,7 +178,12 @@ class _LoadingOverlay extends StatelessWidget {
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
                 Expanded(
-                  child: Text(vm.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white)),
+                  child: Text(
+                    vm.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white),
+                  ),
                 ),
                 ..._episodeButtons(vm),
               ],
@@ -180,7 +200,11 @@ class _LoadingOverlay extends StatelessWidget {
                   else
                     const Spinner(radius: 16),
                   const SizedBox(height: 16),
-                  Text(s.status, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+                  Text(
+                    s.status,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
                   if (s.servers.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     Wrap(
@@ -199,7 +223,10 @@ class _LoadingOverlay extends StatelessWidget {
                   ],
                   if (failed && s.servers.isEmpty) ...[
                     const SizedBox(height: 16),
-                    TextButton(onPressed: vm.retry, child: const Text('Retry', style: TextStyle(color: Ios.blue))),
+                    TextButton(
+                      onPressed: vm.retry,
+                      child: const Text('Retry', style: TextStyle(color: Ios.blue)),
+                    ),
                   ],
                 ],
               ),
@@ -241,7 +268,11 @@ class _StreamDetector extends StatelessWidget {
         javaScriptCanOpenWindowsAutomatically: false,
       ),
       initialUserScripts: UnmodifiableListView([
-        UserScript(source: interceptJs, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START, forMainFrameOnly: false),
+        UserScript(
+          source: interceptJs,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: false,
+        ),
       ]),
       onWebViewCreated: (c) => c.addJavaScriptHandler(
         handlerName: 'streamDetector',
@@ -295,7 +326,9 @@ class _MiniPlayerState extends State<_MiniPlayer> {
       onExit: (_) => setState(() => _hover = false),
       child: Stack(
         children: [
-          Positioned.fill(child: _VideoView(video: widget.video, state: widget.state, vm: vm, controls: false)),
+          Positioned.fill(
+            child: _VideoView(video: widget.video, state: widget.state, vm: vm, controls: false),
+          ),
           Positioned.fill(
             child: GestureDetector(
               onDoubleTap: vm.exitPip,
@@ -306,14 +339,21 @@ class _MiniPlayerState extends State<_MiniPlayer> {
             Positioned(
               right: 6,
               top: 6,
-              child: Row(children: [
-                _MiniButton(icon: Icons.play_arrow_rounded, altIcon: Icons.pause_rounded, playing: vm.player?.state.playing ?? false, onTap: () {
-                  vm.togglePlay();
-                  setState(() {});
-                }),
-                const SizedBox(width: 6),
-                _MiniButton(icon: Icons.open_in_full_rounded, onTap: vm.exitPip, tooltip: 'Back to the app'),
-              ]),
+              child: Row(
+                children: [
+                  _MiniButton(
+                    icon: Icons.play_arrow_rounded,
+                    altIcon: Icons.pause_rounded,
+                    playing: vm.player?.state.playing ?? false,
+                    onTap: () {
+                      vm.togglePlay();
+                      setState(() {});
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  _MiniButton(icon: Icons.open_in_full_rounded, onTap: vm.exitPip, tooltip: 'Back to the app'),
+                ],
+              ),
             ),
         ],
       ),

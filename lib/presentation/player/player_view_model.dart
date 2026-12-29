@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../core/site_domain.dart';
+import '../../data/platform/keep_awake_service.dart';
 import '../../data/platform/media_keys_service.dart';
 import '../../data/platform/pip_service.dart';
 import '../../data/providers.dart';
@@ -103,21 +104,20 @@ class PlayerState {
     DubSource? Function()? selectedDub,
     List<AudioTrack>? streamAudioTracks,
     String? Function()? activeStreamAudioId,
-  }) =>
-      PlayerState(
-        phase: phase ?? this.phase,
-        status: status ?? this.status,
-        servers: servers ?? this.servers,
-        serverIndex: serverIndex ?? this.serverIndex,
-        episodeIndex: episodeIndex ?? this.episodeIndex,
-        detectorKey: detectorKey ?? this.detectorKey,
-        subtitles: subtitles ?? this.subtitles,
-        activeSubtitle: activeSubtitle != null ? activeSubtitle() : this.activeSubtitle,
-        dubs: dubs ?? this.dubs,
-        selectedDub: selectedDub != null ? selectedDub() : this.selectedDub,
-        streamAudioTracks: streamAudioTracks ?? this.streamAudioTracks,
-        activeStreamAudioId: activeStreamAudioId != null ? activeStreamAudioId() : this.activeStreamAudioId,
-      );
+  }) => PlayerState(
+    phase: phase ?? this.phase,
+    status: status ?? this.status,
+    servers: servers ?? this.servers,
+    serverIndex: serverIndex ?? this.serverIndex,
+    episodeIndex: episodeIndex ?? this.episodeIndex,
+    detectorKey: detectorKey ?? this.detectorKey,
+    subtitles: subtitles ?? this.subtitles,
+    activeSubtitle: activeSubtitle != null ? activeSubtitle() : this.activeSubtitle,
+    dubs: dubs ?? this.dubs,
+    selectedDub: selectedDub != null ? selectedDub() : this.selectedDub,
+    streamAudioTracks: streamAudioTracks ?? this.streamAudioTracks,
+    activeStreamAudioId: activeStreamAudioId != null ? activeStreamAudioId() : this.activeStreamAudioId,
+  );
 }
 
 /// Drives playback (`WatchMovieViewModel` + the detector coordinator on iOS):
@@ -154,6 +154,7 @@ class PlayerViewModel extends Notifier<PlayerState> {
   bool _pipSupported = false;
 
   late MediaKeysService _mediaKeys;
+  late KeepAwakeService _keepAwake;
 
   /// Set when ⏮ / ⏭ is pressed while in PiP (Mac media keys), so the next
   /// episode reopens straight into the floating window. Expires so a failed
@@ -249,6 +250,7 @@ class PlayerViewModel extends Notifier<PlayerState> {
       _pipSupported = true;
       state = state.copyWith(); // rebuild so the PiP button appears
     });
+    _keepAwake = ref.read(keepAwakeServiceProvider);
     _mediaKeys = ref.read(mediaKeysServiceProvider);
     final mediaKeys = _mediaKeys.keys.listen(_onMediaKey);
     // `state` doesn't exist yet inside build(): use the starting episode.
@@ -288,7 +290,9 @@ class PlayerViewModel extends Notifier<PlayerState> {
       state = state.copyWith(servers: page.servers);
 
       // Ukrainian dubs are looked up alongside; the Audio button appears when found.
-      final dubsFuture = page.info == null ? Future.value(const <DubSource>[]) : ref.read(dubRepositoryProvider).dubs(page.info!);
+      final dubsFuture = page.info == null
+          ? Future.value(const <DubSource>[])
+          : ref.read(dubRepositoryProvider).dubs(page.info!);
       dubsFuture.then((dubs) {
         if (ref.mounted && link == contentLink && dubs.isNotEmpty) state = state.copyWith(dubs: dubs);
       });
@@ -402,7 +406,10 @@ class PlayerViewModel extends Notifier<PlayerState> {
     }
     _cancelDetection();
     _releasePlayer();
-    state = state.copyWith(phase: PlayerPhase.failed, status: 'No playable stream found ($reason). Try another server.');
+    state = state.copyWith(
+      phase: PlayerPhase.failed,
+      status: 'No playable stream found ($reason). Try another server.',
+    );
   }
 
   void _cancelDetection() {
@@ -541,6 +548,7 @@ class PlayerViewModel extends Notifier<PlayerState> {
       }),
       // While playing, leaving the app goes to PiP with the video's aspect ratio.
       player.stream.playing.listen((playing) {
+        if (_player == player) _keepAwake.set(playing);
         _updateAutoPip(player, playing);
         _updateNowPlaying();
       }),
@@ -560,7 +568,9 @@ class PlayerViewModel extends Notifier<PlayerState> {
     // "Show subtitles automatically": English if there is one, else the first track.
     final tracks = state.subtitles;
     if (subtitleStyle.enabledByDefault && tracks.isNotEmpty && _player == player) {
-      final english = tracks.where((t) => t.label.toLowerCase().contains('english') || t.language.toLowerCase().startsWith('en'));
+      final english = tracks.where(
+        (t) => t.label.toLowerCase().contains('english') || t.language.toLowerCase().startsWith('en'),
+      );
       await selectSubtitle(english.firstOrNull ?? tracks.first);
     }
   }
@@ -683,6 +693,7 @@ class PlayerViewModel extends Notifier<PlayerState> {
 
   Future<void> _releasePlayer() async {
     _pip.setAutoEnter(false);
+    _keepAwake.set(false);
     _saveProgress(force: true);
     _progressTimer?.cancel();
     _progressTimer = null;
@@ -700,5 +711,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
 }
 
 /// One player per screen; disposing the provider releases mpv and timers.
-final playerViewModelProvider =
-    NotifierProvider.autoDispose.family<PlayerViewModel, PlayerState, PlayerArgs>(PlayerViewModel.new);
+final playerViewModelProvider = NotifierProvider.autoDispose.family<PlayerViewModel, PlayerState, PlayerArgs>(
+  PlayerViewModel.new,
+);

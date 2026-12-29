@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'network/html_client.dart';
+import 'platform/keep_awake_service.dart';
 import 'platform/media_keys_service.dart';
 import 'platform/pip_service.dart';
 import 'repositories/auth_repository.dart';
@@ -36,6 +37,9 @@ final htmlClientProvider = Provider<HtmlClient>((ref) {
 
 // Platform
 final pipServiceProvider = Provider((ref) => PipService());
+
+/// Screen stays on while a video plays.
+final keepAwakeServiceProvider = Provider((ref) => KeepAwakeService());
 
 /// Mac media keys (⏮ ⏯ ⏭) for the player.
 final mediaKeysServiceProvider = Provider((ref) => MediaKeysService());
@@ -95,5 +99,6 @@ final progressChangesProvider = StreamProvider<int>((ref) {
   return ref.watch(progressRepositoryProvider).store.changes.map((_) => ++revision);
 });
 final settingsRepositoryProvider = Provider((ref) => SettingsRepository(ref.watch(sharedPreferencesProvider)));
-final searchHistoryRepositoryProvider =
-    Provider((ref) => SearchHistoryRepository(ref.watch(sharedPreferencesProvider)));
+final searchHistoryRepositoryProvider = Provider(
+  (ref) => SearchHistoryRepository(ref.watch(sharedPreferencesProvider)),
+);
