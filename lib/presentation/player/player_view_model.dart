@@ -18,14 +18,12 @@ import '../../domain/models.dart';
 import '../../domain/subtitle_style.dart';
 import '../common/library_notifiers.dart';
 
-/// What to play: a movie (no episodes) or one episode of a list.
 class PlayerArgs {
   final String title;
   final String watchUrl;
   final List<Episode> episodes;
   final int episodeIndex;
 
-  /// Poster for the synced resume point (movies only, like iOS).
   final String thumbnail;
 
   const PlayerArgs({
@@ -57,18 +55,14 @@ class PlayerState {
   final int serverIndex;
   final int episodeIndex;
 
-  /// Bumped for every detection attempt — keys a brand-new WebView/session.
   final int detectorKey;
   final List<SubtitleInfo> subtitles;
   final SubtitleInfo? activeSubtitle;
 
-  /// Ukrainian dubs found for this item (empty until the lookup finishes).
   final List<DubSource> dubs;
 
-  /// The dub being played; null = original audio from the 1hd servers.
   final DubSource? selectedDub;
 
-  /// The stream's own audio renditions, when it has more than one.
   final List<AudioTrack> streamAudioTracks;
   final String? activeStreamAudioId;
 
@@ -120,15 +114,6 @@ class PlayerState {
   );
 }
 
-/// Drives playback (`WatchMovieViewModel` + the detector coordinator on iOS):
-///
-/// 1. fetch the watch page's server list;
-/// 2. the screen loads the server's embed page in a hidden WebView and reports
-///    every URL it sees here ([onCandidateUrl] / [onJsMessage]);
-/// 3. once an `.m3u8` settles, play it natively with media_kit, using the embed
-///    page as Referer/Origin; fall back to the next server on timeout/error.
-///
-/// Also owns resume position, the 5-minute watched mark and auto-next.
 class PlayerViewModel extends Notifier<PlayerState> {
   PlayerViewModel(this.args);
   final PlayerArgs args;
@@ -136,7 +121,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
   static const detectionTimeout = Duration(seconds: 25);
   static const settleDelay = Duration(seconds: 3);
 
-  // Detection (reset for every attempt).
   final List<String> _streams = [];
   final Map<String, SubtitleInfo> _detectedSubs = {};
   final Set<int> _failedServers = {};
@@ -144,10 +128,8 @@ class PlayerViewModel extends Notifier<PlayerState> {
   Timer? _settle;
   Timer? _timeout;
 
-  // Captured in build(): `ref` can't be used from onDispose, which saves progress.
   late ProgressRepository _progress;
 
-  /// Read once when the player opens (like iOS); edits apply to the next one.
   late SubtitleStyle subtitleStyle;
 
   late PipService _pip;
@@ -156,35 +138,23 @@ class PlayerViewModel extends Notifier<PlayerState> {
   late MediaKeysService _mediaKeys;
   late KeepAwakeService _keepAwake;
 
-  /// Set when ⏮ / ⏭ is pressed while in PiP (Mac media keys), so the next
-  /// episode reopens straight into the floating window. Expires so a failed
-  /// stream load can't make a much later start jump into PiP unexpectedly.
   DateTime? _continueInPipUntil;
 
-  /// ⏮ / ⏭ from PiP: the hand-back position is applied here, not resumed.
   bool _leavingPipForEpisode = false;
 
-  /// Where the native PiP player stopped, saved as the old episode's progress
-  /// (media_kit's own position may not have caught up with the seek yet).
   Duration? _progressPositionOverride;
 
-  /// Shows the PiP button (once the platform has confirmed support).
   bool get pipSupported => _pipSupported;
 
-  // Playback resources.
   Player? _player;
   VideoController? _video;
   final List<StreamSubscription> _subs = [];
   Timer? _progressTimer;
   String _lastLink = '';
 
-  /// The video surface's controller while [PlayerPhase.playing].
   VideoController? get video => _video;
 
-  /// The player, for the controls to observe (position, buffering, …).
   Player? get player => _player;
-
-  // ---- transport (driven by the controls / keyboard) ----
 
   static const speeds = [0.5, 1.0, 1.5, 2.0];
   double _speed = 1.0;
@@ -192,7 +162,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
 
   Future<void> togglePlay() async => _player?.playOrPause();
 
-  /// Seeks relative to now, clamped to the item.
   Future<void> seekBy(Duration delta) async {
     final p = _player;
     if (p == null) return;
@@ -208,7 +177,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _updateNowPlaying();
   }
 
-  /// Kept for the rest of the session's items (like iOS `currentSpeed`).
   Future<void> setSpeed(double rate) async {
     _speed = rate;
     await _player?.setRate(rate);
@@ -223,7 +191,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
   bool get isDetecting => state.phase == PlayerPhase.detecting;
   int get episodesCount => args.episodes.length;
 
-  /// Player top bar: "Episode 3 - Name" for shows, the title for movies (iOS).
   String get barTitle {
     if (!isShow) return args.title;
     final e = args.episodes[state.episodeIndex];
@@ -238,7 +205,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _progress = ref.read(progressRepositoryProvider);
     subtitleStyle = ref.read(settingsRepositoryProvider).subtitleStyle();
     _pip = ref.read(pipServiceProvider);
-    // iOS / macOS: the native PiP player ended — continue here from its position.
     final handBack = _pip.handBacks.listen((b) async {
       final p = _player;
       final volume = _warmUpVolume;
@@ -247,7 +213,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
         if (p != null && volume != null) await p.setVolume(volume);
         return;
       }
-      // After a warm-up this is a short jump inside what's already buffered.
       await p.seek(b.position);
       if (volume != null) await p.setVolume(volume);
       if (b.playing) {
@@ -260,12 +225,11 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _pip.isSupported().then((v) {
       if (!ref.mounted || !v) return;
       _pipSupported = true;
-      state = state.copyWith(); // rebuild so the PiP button appears
+      state = state.copyWith();
     });
     _keepAwake = ref.read(keepAwakeServiceProvider);
     _mediaKeys = ref.read(mediaKeysServiceProvider);
     final mediaKeys = _mediaKeys.keys.listen(_onMediaKey);
-    // `state` doesn't exist yet inside build(): use the starting episode.
     _mediaKeys.activate(
       hasPrevious: isShow && args.episodeIndex > 0,
       hasNext: isShow && args.episodeIndex < args.episodes.length - 1,
@@ -282,8 +246,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
     Future.microtask(_loadServers);
     return PlayerState(episodeIndex: args.episodeIndex);
   }
-
-  // ----------------------------------------------------------------- servers
 
   Future<void> _loadServers() async {
     final link = contentLink;
@@ -302,7 +264,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
       if (!ref.mounted || link != contentLink) return;
       state = state.copyWith(servers: page.servers);
 
-      // Ukrainian dubs are looked up alongside; the Audio button appears when found.
       final dubsFuture = page.info == null
           ? Future.value(const <DubSource>[])
           : ref.read(dubRepositoryProvider).dubs(page.info!);
@@ -310,7 +271,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
         if (ref.mounted && link == contentLink && dubs.isNotEmpty) state = state.copyWith(dubs: dubs);
       });
 
-      // Picked a dub before → play it straight away when this item has one.
       final preferred = ref.read(settingsRepositoryProvider).preferredDub;
       if (preferred != null) {
         state = state.copyWith(status: 'Looking for Ukrainian audio…');
@@ -337,8 +297,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
 
   void retry() => _loadServers();
 
-  /// User picked a server: start over from it. Servers carry the original
-  /// audio, so this also means "Original".
   void selectServer(int index) {
     ref.read(settingsRepositoryProvider).setPreferredDub(null);
     state = state.copyWith(selectedDub: () => null);
@@ -346,10 +304,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _startServer(index);
   }
 
-  // ------------------------------------------------------------------- audio
-
-  /// Audio picker: a dub, or null for the original. Carries the position over
-  /// (different releases line up to within a few seconds).
   Future<void> selectAudio(DubSource? dub) async {
     final at = _player?.state.position;
     await ref.read(settingsRepositoryProvider).setPreferredDub(dub?.name);
@@ -360,7 +314,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _startServer(state.serverIndex);
   }
 
-  /// One of the stream's own audio renditions — switched in place.
   Future<void> selectStreamAudio(AudioTrack track) async {
     await _player?.setAudioTrack(track);
     state = state.copyWith(activeStreamAudioId: () => track.id);
@@ -372,7 +325,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
     await _releasePlayer();
     if (!ref.mounted) return;
     state = state.copyWith(selectedDub: () => dub);
-    // The original's subtitles are timed to another release — none for dubs.
     await _startPlayback(
       dub.streamUrl,
       {'Referer': dub.referer, 'Origin': _origin(dub.referer), 'User-Agent': Config.userAgent},
@@ -381,13 +333,11 @@ class PlayerViewModel extends Notifier<PlayerState> {
     );
   }
 
-  /// `https://host` of a Referer (each dub site's embed host wants its own).
   static String _origin(String referer) {
     final u = Uri.tryParse(referer);
     return u == null || u.host.isEmpty ? referer : '${u.scheme}://${u.host}';
   }
 
-  /// Position to start at instead of the saved resume point (audio switch).
   Duration? _startAtOverride;
 
   void _startServer(int index) {
@@ -400,7 +350,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
       serverIndex: index,
       detectorKey: state.detectorKey + 1,
       phase: PlayerPhase.detecting,
-      // Servers carry the original audio (also the fallback when a dub fails).
       selectedDub: () => null,
       status: 'Finding stream on ${state.servers[index].name}…',
       subtitles: const [],
@@ -409,7 +358,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _timeout = Timer(detectionTimeout, () => _serverFailed('timed out'));
   }
 
-  /// Moves on to the next untried server, or shows the server picker.
   void _serverFailed(String reason) {
     if (!ref.mounted) return;
     debugPrint('[detector] ${state.server?.name ?? '-'} failed: $reason');
@@ -431,27 +379,21 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _timeout?.cancel();
   }
 
-  // --------------------------------------------------------------- detection
-
-  /// The detector's current main-frame URL (used as Referer for the stream).
   void onPageUrl(String? url) {
     if (url != null && url.startsWith('http')) _pageUrl = url;
   }
 
-  /// Any URL the embed page loads (resource, request, navigation).
   void onCandidateUrl(String? url) {
     if (url == null || state.phase != PlayerPhase.detecting) return;
     final lower = url.toLowerCase();
     if (lower.contains('.m3u8')) {
       if (!_streams.contains(url)) _streams.add(url);
-      // Give the page a moment to also expose its subtitle tracks.
       _settle ??= Timer(settleDelay, _onStreamSettled);
     } else if (lower.contains('.vtt') || lower.contains('.srt')) {
       _detectedSubs.putIfAbsent(url, () => SubtitleInfo(url, '', ''));
     }
   }
 
-  /// Messages posted by the injected script: `{type: stream|subtitle, url, …}`.
   void onJsMessage(Object? raw) {
     try {
       final msg = (raw is String ? jsonDecode(raw) : raw) as Map;
@@ -485,8 +427,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
     );
   }
 
-  // ---------------------------------------------------------------- playback
-
   Future<void> _startPlayback(
     String streamUrl,
     Map<String, String> headers,
@@ -499,8 +439,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _streamHeaders = headers;
     _video = VideoController(
       player,
-      // Android: mpv's vo=gpu can't create an EGL context on the surface Flutter
-      // (Impeller) hands out — video stays black. MediaCodec renders into it directly.
       configuration: defaultTargetPlatform == TargetPlatform.android
           ? const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')
           : const VideoControllerConfiguration(),
@@ -527,15 +465,12 @@ class PlayerViewModel extends Notifier<PlayerState> {
         if (resumed || d <= Duration.zero) return;
         resumed = true;
         final resumes = resumeAt != null;
-        // ⏮ / ⏭ was pressed in PiP: carry on in the floating window.
         final until = _continueInPipUntil;
         _continueInPipUntil = null;
         if (until != null && DateTime.now().isBefore(until) && ref.mounted && _player == player) {
           await enterPip(at: resumes ? resumeAt : null);
         }
       }),
-      // Several audio renditions in one stream → offer them in the Audio picker
-      // and re-apply the language picked last time.
       player.stream.tracks.listen((tracks) {
         final audio = tracks.audio.where((t) => t.id != 'auto' && t.id != 'no').toList();
         if (audio.length < 2 || !ref.mounted || _player != player) return;
@@ -545,10 +480,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
         final match = audio.where((t) => t.language != null && t.language == lang).firstOrNull;
         if (first && match != null) selectStreamAudio(match);
       }),
-      // mpv also reports non-fatal errors (e.g. "no audio device" — the video
-      // still plays). Only a stream that never loaded counts as a failure:
-      // give it a moment, then fall over to the next server if it has no
-      // duration and hasn't played.
       player.stream.error.listen((e) {
         debugPrint('[player] error: $e');
         Future.delayed(const Duration(seconds: 3), () {
@@ -559,7 +490,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
       player.stream.position.listen((pos) {
         if (pos >= WatchedRepository.threshold) ref.read(watchedProvider.notifier).markWatched(link);
       }),
-      // While playing, leaving the app goes to PiP with the video's aspect ratio.
       player.stream.playing.listen((playing) {
         if (_player == player) _keepAwake.set(playing);
         _updateAutoPip(player, playing);
@@ -572,13 +502,9 @@ class PlayerViewModel extends Notifier<PlayerState> {
     ]);
     _progressTimer = Timer.periodic(const Duration(seconds: 10), (_) => _saveProgress());
 
-    // Resume via mpv's `start` rather than a seek once the duration is known: on
-    // Android media_kit re-seeks to the then-current position when the video
-    // surface attaches, which could undo that seek and restart from 0.
     await player.open(Media(streamUrl, httpHeaders: headers, start: resumeAt));
     if (_speed != 1.0) await player.setRate(_speed);
 
-    // "Show subtitles automatically": English if there is one, else the first track.
     final tracks = state.subtitles;
     if (subtitleStyle.enabledByDefault && tracks.isNotEmpty && _player == player) {
       final english = tracks.where(
@@ -596,8 +522,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _loadServers();
   }
 
-  // -------------------------------------------------------------- media keys
-
   void _onMediaKey(MediaKey key) {
     final p = _player;
     switch (key) {
@@ -614,10 +538,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
     }
   }
 
-  /// ⏮ / ⏭. In PiP the floating window closes first (the next episode's PiP
-  /// can only start from a visible window, so the app comes back), its
-  /// position is saved for this episode, and the next one goes straight
-  /// back into PiP once it loads — which collapses the app again.
   Future<void> _episodeFromMediaKey(int index) async {
     if (PipService.isHandOff && _pip.inPip) {
       _continueInPipUntil = DateTime.now().add(const Duration(seconds: 60));
@@ -634,7 +554,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
     goToEpisode(index);
   }
 
-  /// Now Playing info for the Mac media keys (no-op elsewhere).
   void _updateNowPlaying() {
     if (!MediaKeysService.supported || !ref.mounted) return;
     final p = _player;
@@ -656,8 +575,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
     );
   }
 
-  /// Movies carry display metadata so other devices can show them in Continue
-  /// Watching; episodes get theirs from the favorited show (same as iOS).
   void _saveProgress({bool force = false}) {
     final p = _player;
     if (p == null || p.state.duration <= Duration.zero) return;
@@ -677,16 +594,11 @@ class PlayerViewModel extends Notifier<PlayerState> {
     _pip.setAutoEnter(playing, width: player.state.width, height: player.state.height);
   }
 
-  /// Leaves PiP (Windows mini player → full window; iOS / macOS → in-app).
   Future<void> exitPip() => _pip.exit();
 
-  /// The stream playing now (for the iOS / macOS PiP hand-off).
   String? _streamUrl;
   Map<String, String> _streamHeaders = const {};
 
-  /// The PiP button. iOS / macOS: media_kit pauses and a native player takes
-  /// over in the PiP window; on failure playback simply continues here.
-  /// [at] overrides the current position (right after a seek it may lag).
   Future<void> enterPip({Duration? at}) async {
     final p = _player;
     if (p == null) return;
@@ -695,14 +607,9 @@ class PlayerViewModel extends Notifier<PlayerState> {
       return;
     }
     final url = _streamUrl;
-    // Opening the stream natively takes a few seconds: further clicks would
-    // only restart it, so they're ignored while the button shows a spinner.
     if (url == null || _pipStarting) return;
     _setPipStarting(true);
     try {
-      // This player keeps playing while the native one opens the stream
-      // (pausing first froze the picture meanwhile). The native one starts
-      // muted and jumps to this one's position once PiP shows.
       final ok = await _pip.enter(
         source: PipSource(url: url, headers: _streamHeaders, position: at ?? p.state.position, rate: _speed),
       );
@@ -716,23 +623,16 @@ class PlayerViewModel extends Notifier<PlayerState> {
     }
   }
 
-  /// iOS / macOS: PiP was asked for and the native player is still opening.
   bool get pipStarting => _pipStarting;
   bool _pipStarting = false;
 
   void _setPipStarting(bool v) {
     _pipStarting = v;
-    if (ref.mounted) state = state.copyWith(); // the PiP button shows a spinner
+    if (ref.mounted) state = state.copyWith();
   }
 
-  /// Volume to put back once a PiP hand-back warm-up is over.
   double? _warmUpVolume;
 
-  /// PiP is about to animate back into the app: get this player — paused since
-  /// PiP started — buffering at the native player's position, muted, so the
-  /// window shows a moving picture right away instead of a frame from when PiP
-  /// began. The native player keeps playing until this returns; the final
-  /// position then comes via `handBacks`.
   Future<void> _warmUpForHandBack(Duration position) async {
     final p = _player;
     if (p == null || _leavingPipForEpisode || _warmUpVolume != null) return;
@@ -740,7 +640,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
     await p.setVolume(0);
     await p.seek(position);
     await p.play();
-    // Ready = no longer buffering and the position has moved past the seek.
     final deadline = DateTime.now().add(const Duration(seconds: 6));
     while (DateTime.now().isBefore(deadline) && _player == p) {
       final s = p.state;
@@ -768,7 +667,6 @@ class PlayerViewModel extends Notifier<PlayerState> {
   }
 }
 
-/// One player per screen; disposing the provider releases mpv and timers.
 final playerViewModelProvider = NotifierProvider.autoDispose.family<PlayerViewModel, PlayerState, PlayerArgs>(
   PlayerViewModel.new,
 );

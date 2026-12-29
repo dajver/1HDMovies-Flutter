@@ -1,9 +1,3 @@
-// Scripts injected into the embed page by the stream detector WebView.
-
-/// Reports every `.m3u8` / subtitle URL the embed requests (XHR, fetch, media
-/// elements, JW Player / Video.js configs). Ported from the iOS app; posts to
-/// the Flutter handler directly or, from iframes without the bridge, via the
-/// top window.
 const interceptJs = r'''
 (function() {
   if (window.__onehdHooked) return;
@@ -119,7 +113,6 @@ const interceptJs = r'''
 })();
 ''';
 
-/// Nudges the embed's player to start so it requests its stream.
 const autoPlayJs = r'''
 (function() {
   function tryPlay() {

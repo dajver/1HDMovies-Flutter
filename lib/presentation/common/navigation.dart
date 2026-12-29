@@ -14,7 +14,6 @@ import '../search/search_screen.dart';
 import '../settings/subtitle_settings_screen.dart';
 import 'ios_style.dart';
 
-/// All navigation goes through here (like the iOS app's `Route` enum).
 abstract final class AppRoutes {
   static void details(BuildContext context, String link) => pushIos(context, DetailsScreen(url: link));
 

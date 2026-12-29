@@ -18,17 +18,6 @@ class MainFlutterWindow: NSWindow {
   }
 }
 
-/// Picture in Picture for the player (channel "onehd/pip") — same hand-off as
-/// on iOS: media_kit's current stream (URL + headers), position and speed move
-/// to a native AVPlayer shown in the system PiP window; when PiP ends the
-/// position / playing state go back to Dart ("pipStopped").
-///
-/// Like the native app (`AppCollapse`), the floating window replaces the app:
-/// starting PiP minimises the main window (hides the app when it's full
-/// screen, which can't be minimised); expanding PiP brings it back before the
-/// video animates into it; closing PiP with its ✕ brings it back too and
-/// carries on playing in the main window. Bringing the app back by hand
-/// (Dock icon, ⌘-Tab, unhide) while in PiP moves the video back as well.
 final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
   static let shared = PipBridge()
 
@@ -40,24 +29,18 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
   private var possibleObservation: NSKeyValueObservation?
   private var rateObservation: NSKeyValueObservation?
   private var pendingStart: FlutterResult?
-  /// Playback speed handed over from Dart.
   private var rate: Float = 1
-  /// When PiP started — app-return events right after it are our own
-  /// collapse settling, not the user.
   private var pipStartedAt: Date?
   private var appReturnObservers: [NSObjectProtocol] = []
 
-  /// The video is in the floating window right now.
   var isActive: Bool { pip?.isPictureInPictureActive == true }
 
-  /// Media keys while in PiP drive the PiP player directly. `play` nil = toggle.
   func setPlaying(_ play: Bool?) {
     guard let player, isActive else { return }
     let playing = player.rate > 0
     if play ?? !playing { player.play() } else { player.pause() }
   }
 
-  /// What the PiP player is doing, for the Now Playing info.
   var playback: (position: Double, duration: Double, playing: Bool, rate: Double)? {
     guard let player, isActive else { return nil }
     let position = player.currentTime().seconds
@@ -66,11 +49,8 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
             player.rate > 0, Double(player.rate))
   }
 
-  /// We minimised / hid the app for the current PiP session.
   private var collapsed = false
   private var hidApp = false
-  /// PiP is ending by expanding back into the app (or the app stopped it),
-  /// as opposed to the floating window's ✕.
   private var restoring = false
 
   func attach(messenger: FlutterBinaryMessenger, host: NSView) {
@@ -81,8 +61,6 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
     observeAppReturn()
   }
 
-  /// AppKit posts these when the app's window comes back (Dock click, ⌘-Tab,
-  /// unhide). Any of them while in PiP → back into the app's window.
   private func observeAppReturn() {
     let center = NotificationCenter.default
     appReturnObservers = [
@@ -99,7 +77,6 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
   private func restoreOnAppReturn() {
     guard isActive, !restoring,
           let started = pipStartedAt, Date().timeIntervalSince(started) > 1.5 else { return }
-    // Goes through the restore callback, so playback carries on in the window.
     restoring = true
     pip?.stopPictureInPicture()
   }
@@ -119,7 +96,6 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
             rate: Float(args["rate"] as? Double ?? 1),
             result: result)
     case "sync":
-      // Dart's player kept playing while this one loaded (muted): catch up.
       let args = call.arguments as? [String: Any]
       sync(to: args?["position"] as? Double, playing: args?["playing"] as? Bool ?? true)
       result(nil)
@@ -138,7 +114,6 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
 
     let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
     let player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
-    // The layer must be in the window for PiP; a 2×2 pt view is enough.
     let view = NSView(frame: NSRect(x: 0, y: 0, width: 2, height: 2))
     view.wantsLayer = true
     let layer = AVPlayerLayer(player: player)
@@ -155,15 +130,10 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
     self.pip = pip
     self.pendingStart = result
 
-    // Nearest keyframe is enough (an exact HLS seek costs seconds): Dart's
-    // "sync" sets the precise position once PiP shows. (Don't turn off
-    // automaticallyWaitsToMinimizeStalling: then a stall *pauses* the player.)
     self.rate = rate
     player.seek(to: CMTime(seconds: position, preferredTimescale: 600),
                 toleranceBefore: CMTime(seconds: 5, preferredTimescale: 600),
                 toleranceAfter: CMTime(seconds: 5, preferredTimescale: 600))
-    // Muted until Dart hands over ("sync"): its player keeps playing in the
-    // window until the floating one shows, so the picture never stalls.
     player.isMuted = true
     player.playImmediately(atRate: rate)
 
@@ -172,7 +142,6 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
       self?.possibleObservation = nil
       DispatchQueue.main.async { controller.startPictureInPicture() }
     }
-    // The PiP window's own play / pause → keep Now Playing in step.
     rateObservation = player.observe(\.rate, options: [.new]) { _, _ in
       DispatchQueue.main.async { MediaKeysBridge.shared.refreshFromPiP() }
     }
@@ -184,9 +153,6 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
     }
   }
 
-  /// Jumps to where Dart's player got to and unmutes. A few seconds forward —
-  /// usually already buffered, since this player has been loading from the
-  /// hand-off position.
   private func sync(to position: Double?, playing: Bool) {
     guard let player else { return }
     if let position, position.isFinite {
@@ -195,12 +161,10 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
                   toleranceAfter: CMTime(seconds: 0.2, preferredTimescale: 600))
     }
     player.isMuted = false
-    // Carry on in the floating window if the app's player was playing.
     if playing { player.playImmediately(atRate: rate) } else { player.pause() }
   }
 
   private func cleanup() {
-    // A start still in progress (superseded or failed) must not leave Dart waiting.
     pendingStart?(false)
     pendingStart = nil
     possibleObservation = nil
@@ -219,7 +183,6 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
     restoring = false
     pipStartedAt = Date()
     collapse()
-    // Safety net: never stay silent if Dart's "sync" doesn't come.
     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self, weak player] in
       guard let self, let player, player === self.player, player.isMuted else { return }
       player.isMuted = false
@@ -228,7 +191,6 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
     MediaKeysBridge.shared.refreshFromPiP()
   }
 
-  /// Gets the app out of the way of the floating window.
   private func collapse() {
     guard let window = host?.window, window.isVisible else { return }
     if window.styleMask.contains(.fullScreen) {
@@ -250,9 +212,6 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
     guard let window = host?.window else { return }
     NSApp.activate(ignoringOtherApps: true)
     if window.isMiniaturized {
-      // makeKeyAndOrderFront on a minimised window waits for the whole Dock
-      // animation on the main thread; deminiaturize animates asynchronously
-      // and makes it key when done.
       window.deminiaturize(nil)
     } else {
       window.makeKeyAndOrderFront(nil)
@@ -268,12 +227,8 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
 
   func pictureInPictureController(_ controller: AVPictureInPictureController,
                                   restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
-    // Bring the window back before the video animates into it.
     restoring = true
     reopen()
-    // Dart's player has been paused since PiP started; give it a moment to
-    // buffer at this position (muted) while this one keeps playing, so the
-    // window doesn't show a stale frame for seconds after the hand-back.
     var finished = false
     let finish = {
       guard !finished else { return }
@@ -287,8 +242,6 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
 
   func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
     let seconds = player?.currentTime().seconds ?? 0
-    // The floating window's ✕ pauses playback and would leave the app
-    // minimised: bring it back and carry on playing in the main window.
     let closedFromPiPWindow = !restoring
     let wasCollapsed = collapsed
     reopen()
@@ -300,18 +253,11 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
   }
 }
 
-/// Mac media keys (F7 / F8 / F9 or a keyboard's ⏮ ⏯ ⏭) for the player
-/// (channel "onehd/media_keys") — the native app's `setupMediaKeys`. macOS only
-/// routes media keys to an app that registers `MPRemoteCommandCenter` targets
-/// and publishes Now Playing info. ⏯ works even when the app isn't focused;
-/// in PiP it drives the PiP player here (Dart's player is paused then).
-/// ⏮ / ⏭ go to Dart, which switches episode (continuing in PiP if needed).
 final class MediaKeysBridge {
   static let shared = MediaKeysBridge()
 
   private var channel: FlutterMethodChannel?
   private var targets: [(MPRemoteCommand, Any)] = []
-  /// Last info from Dart — the title / episode flags outlive a PiP session.
   private var title = ""
 
   func attach(messenger: FlutterBinaryMessenger) {
@@ -326,7 +272,6 @@ final class MediaKeysBridge {
       case "update":
         self.setEpisodeKeys(args)
         self.title = args["title"] as? String ?? ""
-        // In PiP the native player is the one playing.
         if PipBridge.shared.isActive {
           self.refreshFromPiP()
         } else {
@@ -394,7 +339,6 @@ final class MediaKeysBridge {
     channel?.invokeMethod("command", arguments: command)
   }
 
-  /// Now Playing from the PiP player (its own controls can pause it too).
   func refreshFromPiP() {
     guard !targets.isEmpty, let p = PipBridge.shared.playback else { return }
     publish(position: p.position, duration: p.duration, playing: p.playing, rate: p.playing ? p.rate : 1)

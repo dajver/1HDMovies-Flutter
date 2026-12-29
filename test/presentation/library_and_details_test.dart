@@ -7,12 +7,13 @@ import 'package:one_hd_movies/presentation/details/details_view_model.dart';
 import 'fakes.dart';
 
 Season season(int n, int episodes) => Season(
-      id: 's$n',
-      title: 'Season $n',
-      episodes: [
-        for (var e = 1; e <= episodes; e++) Episode(number: 'Episode $e', name: '', link: 'https://1hd.one/series/x/$n-$e/'),
-      ],
-    );
+  id: 's$n',
+  title: 'Season $n',
+  episodes: [
+    for (var e = 1; e <= episodes; e++)
+      Episode(number: 'Episode $e', name: '', link: 'https://1hd.one/series/x/$n-$e/'),
+  ],
+);
 
 void main() {
   test('favorites toggle updates state, persists, and leaves a tombstone on removal', () async {

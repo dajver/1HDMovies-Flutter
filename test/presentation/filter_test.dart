@@ -9,7 +9,10 @@ void main() {
   test('query uses the site values (type 2 = movies, 1 = series) and skips unset fields', () {
     const f = FilterOptions(genre: 'Drama', year: '2024');
     expect(f.query(movies: true), {'type': '2', 'genre': 'Drama', 'year': '2024', 'sort': 'default'});
-    expect(const FilterOptions(sort: FilterSort.lastUpdated).query(movies: false), {'type': '1', 'sort': 'last_updated'});
+    expect(const FilterOptions(sort: FilterSort.lastUpdated).query(movies: false), {
+      'type': '1',
+      'sort': 'last_updated',
+    });
     expect(const FilterOptions().isEmpty, isTrue);
     expect(const FilterOptions(sort: FilterSort.lastUpdated).isEmpty, isFalse);
   });

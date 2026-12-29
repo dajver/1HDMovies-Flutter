@@ -8,8 +8,6 @@ import '../common/library_notifiers.dart';
 import '../common/movie_widgets.dart';
 import 'search_view_model.dart';
 
-/// `SearchView`. Owns only UI objects (text controller, focus); all logic is in
-/// [SearchViewModel].
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
 
@@ -26,7 +24,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   void initState() {
     super.initState();
-    // With saved searches to pick from, don't cover them with the keyboard.
     if (ref.read(searchHistoryProvider).isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
     }
@@ -62,8 +59,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         child: Text('No results found', style: Ios.body.copyWith(color: Ios.gray)),
       );
     } else {
-      // Opening a result means the query was worth keeping.
-      // Results arrive while typing — don't pull focus out of the field.
       content = PosterGrid(movies: s.results, autofocusFirst: false, onOpen: (_) => _vm.resultOpened());
     }
 
@@ -124,7 +119,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 }
 
-/// Inset-grouped "Recent Searches" list.
 class _RecentSearches extends ConsumerWidget {
   final bool regular;
   final void Function(String) onPick;
@@ -194,7 +188,6 @@ class _RecentSearches extends ConsumerWidget {
       ),
       child: Material(
         color: Ios.grayA(0.15),
-        // Remote: OK re-runs the search, holding OK removes it.
         child: IosFocusable(
           onTap: () => onPick(query),
           onLongPress: () => history.remove(query),

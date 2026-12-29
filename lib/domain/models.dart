@@ -1,6 +1,5 @@
 enum MediaType { movie, tvShow }
 
-/// A card in any listing (home rows, catalogue pages, search, favorites).
 class MovieItem {
   final String name;
   final String thumbnail;
@@ -8,7 +7,6 @@ class MovieItem {
   final MediaType type;
   final String quality;
 
-  /// Year for movies, "SS 2 / EPS 8" for shows.
   final String info;
 
   const MovieItem({
@@ -39,7 +37,6 @@ class MovieItem {
   );
 }
 
-/// A slide of the home-page carousel.
 class FeaturedItem {
   final String name;
   final String backdrop;
@@ -56,11 +53,9 @@ class FeaturedItem {
   });
 }
 
-/// A clickable listing reference (genre, actor, country, production, year).
 class TagRef {
   final String name;
 
-  /// Absolute URL, or a site-relative path (resolved against the live domain).
   final String url;
   const TagRef(this.name, this.url);
 
@@ -134,7 +129,6 @@ class MovieDetails {
   );
 }
 
-/// One of the streaming servers offered on a watch page.
 class ServerOption {
   final String name;
   final String embedUrl;
@@ -160,7 +154,6 @@ class SubtitleInfo {
   int get hashCode => url.hashCode;
 }
 
-/// What the home page offers: carousel slides + titled rows.
 class HomeContent {
   final List<FeaturedItem> featured;
   final List<(String, List<MovieItem>)> sections;

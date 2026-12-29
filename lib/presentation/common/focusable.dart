@@ -4,7 +4,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Keys that "press" the focused item: the remote's OK, Enter, Space, gamepad A.
 bool isActivateKey(LogicalKeyboardKey k) =>
     k == LogicalKeyboardKey.select ||
     k == LogicalKeyboardKey.enter ||
@@ -12,13 +11,6 @@ bool isActivateKey(LogicalKeyboardKey k) =>
     k == LogicalKeyboardKey.space ||
     k == LogicalKeyboardKey.gameButtonA;
 
-/// Decides when focus highlights show: after a remote / keyboard navigation
-/// key (key navigation), not after touch or a mouse click.
-///
-/// Flutter's automatic highlight mode doesn't switch on Android TV D-pad
-/// presses (it stays "touch"), so this watches input itself and sets
-/// [FocusManager.highlightStrategy]; everything reading
-/// [FocusManager.highlightMode] then follows. Call [ensureInitialized] once.
 abstract final class InputModeTracker {
   static bool _installed = false;
 
@@ -40,7 +32,7 @@ abstract final class InputModeTracker {
       if (event is KeyDownEvent && _navigationKeys.contains(event.logicalKey)) {
         _set(FocusHighlightStrategy.alwaysTraditional);
       }
-      return false; // observe only
+      return false;
     });
     GestureBinding.instance.pointerRouter.addGlobalRoute((event) {
       if (event is PointerDownEvent) _set(FocusHighlightStrategy.alwaysTouch);
@@ -52,14 +44,6 @@ abstract final class InputModeTracker {
   }
 }
 
-/// The iOS app's `Focusable…` views for Flutter: anything you can tap can also
-/// be reached with a TV remote / keyboard / gamepad and shows it.
-///
-/// - [builder] gets `highlighted` = focused (in key navigation) or hovered
-///   (mouse). Touch never shows it, so phones look unchanged.
-/// - OK / Enter / Space taps; holding OK for ~½ s is a long-press (so the
-///   long-press menus work with a remote too).
-/// - Focus moving onto it scrolls it into view (Flutter's default).
 class IosFocusable extends StatefulWidget {
   final Widget Function(BuildContext context, bool highlighted) builder;
   final VoidCallback? onTap;
@@ -108,13 +92,10 @@ class _IosFocusableState extends State<IosFocusable> {
     if (mounted && _focused) setState(() {});
   }
 
-  /// Keeps the focused item fully on screen. Arrow navigation already scrolls
-  /// to it, but initial focus (autofocus) and programmatic focus don't.
   void _revealAfterLayout() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_focused) return;
       const d = Duration(milliseconds: 200);
-      // Each is a no-op when already visible on that side.
       Scrollable.ensureVisible(context, duration: d, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
       Scrollable.ensureVisible(context, duration: d, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
     });
@@ -136,7 +117,7 @@ class _IosFocusableState extends State<IosFocusable> {
       if (!_longPressed) widget.onTap?.call();
       _longPressed = false;
     }
-    return KeyEventResult.handled; // also swallows key repeats while held
+    return KeyEventResult.handled;
   }
 
   @override
@@ -166,8 +147,6 @@ class _IosFocusableState extends State<IosFocusable> {
   }
 }
 
-/// A white focus ring around [child] while highlighted (toolbar icons, round
-/// buttons, player controls).
 class FocusRing extends StatelessWidget {
   final bool highlighted;
   final Widget child;

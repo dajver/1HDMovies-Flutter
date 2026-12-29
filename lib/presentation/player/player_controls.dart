@@ -9,7 +9,6 @@ import '../common/ios_style.dart';
 import '../common/focusable.dart';
 import 'player_view_model.dart';
 
-/// One row of a picker panel (Subtitles / Speed / Server / Audio).
 class _PickerItem {
   final String title;
   final bool selected;
@@ -17,12 +16,6 @@ class _PickerItem {
   const _PickerItem(this.title, this.selected, this.onTap);
 }
 
-/// The iOS app's custom player controls (`CustomPlayerViewController`):
-/// ✕ + title on top; ⏮ ⏯ ⏭ in the centre (spinner while buffering); ↺10 / ↻10
-/// pinned to the screen edges; seek bar + Subtitles / Speed / Server / Audio at
-/// the bottom, each opening a picker panel. Double-tap the left / right 40% to
-/// seek ±10 s. Auto-hides after 4 s while playing; hover reveals on desktop.
-/// Keys: Space, ← / →, Esc. Everything is 1.6× on wide screens (iPad sizing).
 class IosPlayerControls extends StatefulWidget {
   final PlayerState state;
   final PlayerViewModel vm;
@@ -36,10 +29,8 @@ class IosPlayerControls extends StatefulWidget {
 class _IosPlayerControlsState extends State<IosPlayerControls> {
   static const _hideAfter = Duration(seconds: 4);
 
-  /// The controls' root: has focus while the controls are hidden (← / → seek).
   final _focus = FocusNode();
 
-  /// Play / pause — focused when the controls appear from the remote.
   final _playFocus = FocusNode();
   final List<StreamSubscription> _subs = [];
   Player? _player;
@@ -51,15 +42,12 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
 
-  /// The seek bar has remote focus.
   bool _seekFocused = false;
 
-  /// Slider value while the user drags (seconds); null otherwise.
   double? _dragging;
 
   ({String title, List<_PickerItem> items})? _panel;
 
-  /// "−10s" / "+10s" bubble: which side, and a key to restart its animation.
   ({bool forward, int key})? _seekBubble;
   int _bubbleKey = 0;
   Offset? _doubleTapAt;
@@ -79,7 +67,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     if (vm.player != _player) _attach();
   }
 
-  /// (Re)subscribes when the view model swaps players (audio / server switch).
   void _attach() {
     for (final sub in _subs) {
       sub.cancel();
@@ -122,16 +109,12 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     super.dispose();
   }
 
-  // --------------------------------------------------------------- visibility
-
   void _scheduleHide() {
     _hideTimer?.cancel();
     _hideTimer = Timer(_hideAfter, () {
       if (!mounted || _dragging != null || _panel != null || !_playing) return;
-      // Keep the PiP spinner in view until the floating window shows.
       if (vm.pipStarting) return _scheduleHide();
       setState(() => _visible = false);
-      // Buttons are invisible now: the root takes focus so ← / → seek again.
       if (_focus.hasFocus && !_focus.hasPrimaryFocus) _focus.requestFocus();
     });
   }
@@ -146,8 +129,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     if (_visible) _scheduleHide();
   }
 
-  // ------------------------------------------------------------------ actions
-
   void _seek(int seconds) {
     vm.seekBy(Duration(seconds: seconds));
     _show();
@@ -157,14 +138,12 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     final at = _doubleTapAt;
     if (at == null || _panel != null || width <= 0) return;
     final forward = at.dx > width * 0.6;
-    if (!forward && at.dx >= width * 0.4) return; // middle reserved
+    if (!forward && at.dx >= width * 0.4) return;
     vm.seekBy(Duration(seconds: forward ? 10 : -10));
     setState(() => _seekBubble = (forward: forward, key: ++_bubbleKey));
   }
 
   void _openPanel(String title, List<_PickerItem> items) {
-    // Release the button that opened it, so the panel's current choice can
-    // take focus (autofocus only applies when nothing in the scope has it).
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _panel = (title: title, items: items));
   }
@@ -174,13 +153,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     _scheduleHide();
   }
 
-  /// Remote / keyboard:
-  /// - controls hidden: ← / → seek ±10 s; OK / ↑ / ↓ show them (focus on
-  ///   play / pause);
-  /// - controls visible: arrows move between buttons (Flutter's directional
-  ///   focus), OK presses the highlighted one;
-  /// - Space plays / pauses, Esc closes a panel or the player (Back does the
-  ///   same through [PopScope]).
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
     final k = e.logicalKey;
@@ -188,7 +160,7 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
       if (e is KeyDownEvent) _panel != null ? _closePanel() : widget.onClose();
       return KeyEventResult.handled;
     }
-    if (_panel != null) return KeyEventResult.ignored; // the panel's rows take the arrows
+    if (_panel != null) return KeyEventResult.ignored;
     if (k == LogicalKeyboardKey.space && e is KeyDownEvent && !_playFocus.hasFocus) {
       vm.togglePlay();
       _show();
@@ -197,7 +169,7 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     if (!_visible) {
       if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.arrowRight) {
         _seek(k == LogicalKeyboardKey.arrowLeft ? -10 : 10);
-        setState(() => _visible = false); // seeking with the remote keeps the picture clear
+        setState(() => _visible = false);
         return KeyEventResult.handled;
       }
       if (e is KeyDownEvent &&
@@ -208,17 +180,13 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
       }
       return KeyEventResult.ignored;
     }
-    // Visible: keep them up while navigating; arrows / OK reach the buttons.
     _scheduleHide();
     if (_focus.hasPrimaryFocus && e is KeyDownEvent) {
-      // Nothing inside focused yet: start on play / pause.
       _playFocus.requestFocus();
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
   }
-
-  // --------------------------------------------------------------------- UI
 
   @override
   Widget build(BuildContext context) {
@@ -237,8 +205,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
         child: LayoutBuilder(
           builder: (context, box) => MouseRegion(
             onHover: (_) => _show(),
-            // The pointer hides with the controls (desktop) so it doesn't sit on
-            // the picture; moving the mouse brings both back.
             cursor: _visible ? MouseCursor.defer : SystemMouseCursors.none,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -257,7 +223,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
                       ),
                     ),
                   ),
-                  // Spinner stays visible even when the controls are hidden.
                   if (_buffering && !_visible) const Center(child: Spinner(radius: 18)),
                   if (_seekBubble != null) _bubble(sc),
                   if (_panel != null) _panelView(),
@@ -275,7 +240,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     return SafeArea(
       child: Stack(
         children: [
-          // Top bar: ✕ · title
           Positioned(
             top: 0,
             left: 0,
@@ -289,14 +253,12 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
                   bottom: 0,
                   child: _icon(CupertinoIcons.xmark, 18, widget.onClose, tooltip: 'Close'),
                 ),
-                // PiP on the trailing side, like iOS.
                 if (vm.pipSupported)
                   Positioned(
                     right: 8,
                     top: 0,
                     bottom: 0,
                     child: vm.pipStarting
-                        // Opening the floating window takes a moment: show it's on its way.
                         ? const SizedBox(width: 46, height: 46, child: Center(child: Spinner(radius: 10)))
                         : _icon(Icons.picture_in_picture_alt_rounded, 20, vm.enterPip, tooltip: 'Picture in Picture'),
                   ),
@@ -314,7 +276,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
               ],
             ),
           ),
-          // Centre: ⏮ ⏯ ⏭
           Center(
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -325,8 +286,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
                 SizedBox(
                   width: sc(64),
                   height: sc(64),
-                  // One focusable slot: the spinner sits in it while buffering, so
-                  // remote focus on play / pause isn't lost.
                   child: IosFocusable(
                     focusNode: _playFocus,
                     onTap: () {
@@ -353,7 +312,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
               ],
             ),
           ),
-          // ↺10 / ↻10 pinned to the edges
           Positioned(
             left: sc(28),
             top: 0,
@@ -376,7 +334,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
               ),
             ),
           ),
-          // Seek bar + options
           Positioned(
             left: 16,
             right: 16,
@@ -406,9 +363,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
         children: [
           SizedBox(width: 52, child: Text(_format(value), style: timeStyle)),
           Expanded(
-            // Remote: the bar is one focus stop; ← / → seek ±10 s (a focused
-            // Slider would jump 5% of the movie). Focused: thicker track and a
-            // bigger thumb with a glow.
             child: Focus(
               onFocusChange: (v) => setState(() => _seekFocused = v),
               onKeyEvent: (node, e) {
@@ -481,7 +435,7 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
           for (final r in PlayerViewModel.speeds)
             _PickerItem(r == 1.0 ? 'Normal' : _rate(r), r == vm.speed, () {
               vm.setSpeed(r);
-              setState(() {}); // relabel "Speed (…)"
+              setState(() {});
             }),
         ]),
       ),
@@ -497,7 +451,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
       if (s.hasAudioChoice)
         _textButton(CupertinoIcons.waveform, _audioTitle(), () => _openPanel('Audio', _audioItems())),
     ];
-    // One line in landscape or with ≤ 2 buttons; otherwise two rows (iOS).
     final oneLine = landscape || buttons.length <= 2;
     Widget row(List<Widget> items) => Row(
       mainAxisSize: MainAxisSize.min,
@@ -599,7 +552,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     ),
   );
 
-  /// "−10s" / "+10s" pill beside the tapped side; fades in, holds, fades out.
   Widget _bubble(double Function(double) sc) {
     final b = _seekBubble!;
     return Positioned(
@@ -617,7 +569,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
               if (mounted && _seekBubble?.key == b.key) setState(() => _seekBubble = null);
             },
             builder: (_, t, child) {
-              // 0.12 s in, 0.3 s hold, 0.35 s out — the iOS timings.
               final opacity = t < 0.156 ? t / 0.156 : (t < 0.545 ? 1.0 : 1 - (t - 0.545) / 0.455);
               return Opacity(opacity: opacity.clamp(0, 1), child: child);
             },
@@ -640,7 +591,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     );
   }
 
-  /// Dimmed overlay with a 280pt panel (iOS `PickerPanel`); tap outside closes.
   Widget _panelView() {
     final p = _panel!;
     return Positioned.fill(
@@ -652,7 +602,7 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
           color: Colors.black.withValues(alpha: 0.6),
           child: Center(
             child: GestureDetector(
-              onTap: () {}, // taps inside the panel don't close it
+              onTap: () {},
               child: Container(
                 width: 280,
                 constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height - 40),
@@ -672,7 +622,6 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
                         padding: const EdgeInsets.only(bottom: 8),
                         children: [
                           for (final item in p.items)
-                            // Remote: the current choice is focused when the panel opens.
                             IosFocusable(
                               autofocus: item.selected,
                               onTap: () {

@@ -7,8 +7,6 @@ import '../sync/sync_collection.dart';
 import '../sync/synced_store.dart';
 import 'cloud_sync_repository.dart';
 
-/// Favorites, stored in the same document shape as the native apps
-/// (`favoriteToFirestore` on iOS) so all clients can read each other's.
 class FavoritesRepository {
   FavoritesRepository(SharedPreferences prefs, this._cloud) : store = SyncedStore(prefs, 'favorites') {
     _migrateLegacy(prefs);
@@ -17,7 +15,6 @@ class FavoritesRepository {
   final CloudSyncRepository _cloud;
   final SyncedStore store;
 
-  /// Newest first.
   List<MovieItem> load() {
     final records = store.records.values.toList()..sort((a, b) => b.date.compareTo(a.date));
     return records.map(_toItem).toList();
@@ -25,7 +22,6 @@ class FavoritesRepository {
 
   bool contains(String link) => store.contains(link);
 
-  /// Favorited TV shows with their stored episode lists (seasons flattened).
   List<FavoriteShow> shows() => [
     for (final r in store.records.values)
       if (r.data['type'] == 'TV Show' || r.key.contains('/series/'))
@@ -46,17 +42,11 @@ class FavoritesRepository {
   ];
 
   Future<void> add(MovieDetails d) async {
-    // Re-adding must stamp a fresh date so it beats an older deletion.
     final record = SyncedRecord(d.link, DateTime.now(), documentFor(d));
     await store.put(record);
     _cloud.upsert(SyncCollection.favorites, record);
   }
 
-  /// Opening a favorited title refreshes its stored copy from the fresh page
-  /// (iOS `refreshFavoriteIfNeeded`): name, poster and the episode list —
-  /// otherwise new episodes never reach Continue Watching — plus any field
-  /// that's still empty. Local only, and the record keeps its date (that's
-  /// its last-writer-wins key, not "last refreshed"). Returns whether it changed.
   Future<bool> refreshIfNeeded(MovieDetails d) async {
     final current = store[d.link];
     if (current == null) return false;
@@ -107,8 +97,6 @@ class FavoritesRepository {
     _cloud.softDelete(SyncCollection.favorites, link, at);
   }
 
-  /// iOS `MoviesDetailsDataModel` fields (minus `addedAt`, which is the record
-  /// date). Plain-text cast/genre/… are the joined tag names, as on iOS.
   static Map<String, Object?> documentFor(MovieDetails d) {
     String names(List<TagRef> t) => t.map((e) => e.name).join(', ');
     return {
@@ -153,7 +141,6 @@ class FavoritesRepository {
     );
   }
 
-  /// Earlier builds stored a plain JSON list of cards under `favorites`.
   void _migrateLegacy(SharedPreferences prefs) {
     final raw = prefs.getString('favorites');
     if (raw == null) return;

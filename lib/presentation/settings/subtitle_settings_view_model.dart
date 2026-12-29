@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../domain/subtitle_style.dart';
 
-/// Settings → Subtitles. Saved on every change; read by the player when it opens.
 class SubtitleSettingsViewModel extends Notifier<SubtitleStyle> {
   @override
   SubtitleStyle build() => ref.watch(settingsRepositoryProvider).subtitleStyle();

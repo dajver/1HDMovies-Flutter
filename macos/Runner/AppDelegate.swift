@@ -8,8 +8,6 @@ class AppDelegate: FlutterAppDelegate {
     return true
   }
 
-  /// Universal Links (shared https://hd-movies-df708.web.app/… links) arrive
-  /// as a browsing activity, which app_links doesn't pick up on macOS.
   override func application(_ application: NSApplication,
                             continue userActivity: NSUserActivity,
                             restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {

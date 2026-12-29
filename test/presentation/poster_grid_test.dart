@@ -11,7 +11,11 @@ void main() {
     tester.view.physicalSize = Size(width, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: PosterGrid(movies: movies))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: PosterGrid(movies: movies)),
+      ),
+    );
     final cards = find.byType(MovieCard);
     final first = tester.getRect(cards.at(0));
     var columns = 0;

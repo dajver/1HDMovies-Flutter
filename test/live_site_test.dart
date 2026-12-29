@@ -1,5 +1,3 @@
-// Hits the live site — run when something renders blank:
-//   flutter test test/live_site_test.dart
 @Tags(['live'])
 library;
 

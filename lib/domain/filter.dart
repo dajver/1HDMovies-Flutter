@@ -1,5 +1,3 @@
-/// Catalogue filters for All Movies / All TV Shows (the site's `/filter` page).
-/// Port of iOS `FilterOptions` / `FilterData`.
 enum FilterSort {
   defaultSort('default', 'Default'),
   lastUpdated('last_updated', 'Last Updated');
@@ -17,7 +15,6 @@ class FilterOptions {
 
   const FilterOptions({this.genre = '', this.country = '', this.year = '', this.sort = FilterSort.defaultSort});
 
-  /// Nothing chosen → show the plain catalogue instead of `/filter`.
   bool get isEmpty => genre.isEmpty && country.isEmpty && year.isEmpty && sort == FilterSort.defaultSort;
 
   FilterOptions copyWith({String? genre, String? country, String? year, FilterSort? sort}) => FilterOptions(
@@ -27,7 +24,6 @@ class FilterOptions {
     sort: sort ?? this.sort,
   );
 
-  /// `type` is "2" for movies, "1" for TV series (site values).
   Map<String, String> query({required bool movies}) => {
     'type': movies ? '2' : '1',
     if (genre.isNotEmpty) 'genre': genre,
@@ -123,6 +119,5 @@ abstract final class FilterData {
     'Iran',
   ];
 
-  /// Current year down to 1970 (iOS hard-codes its start year; this doesn't go stale).
   static List<String> get years => [for (var y = DateTime.now().year; y >= 1970; y--) '$y'];
 }

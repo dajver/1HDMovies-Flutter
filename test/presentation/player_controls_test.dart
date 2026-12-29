@@ -7,7 +7,6 @@ import 'package:one_hd_movies/presentation/player/player_controls.dart';
 import 'package:one_hd_movies/presentation/player/player_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A watch page with no servers — the view model settles without a real player.
 class _NoServers implements StreamRepository {
   @override
   Future<WatchPage> watchPage(String watchUrl) async => const WatchPage([], null);
@@ -41,7 +40,7 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.text('Speed (1x)'));
-    await tester.pump(const Duration(milliseconds: 400)); // double-tap timeout
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Normal'), findsOneWidget, reason: 'panel should be open');
 
     await tester.tap(find.text('1.5x'));
@@ -84,16 +83,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    await doubleTapAt(const Offset(900, 450)); // right 40%, away from the edge buttons
+    await doubleTapAt(const Offset(900, 450));
     expect(find.text('+10s'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 1)); // bubble fades out
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('+10s'), findsNothing);
 
     await doubleTapAt(const Offset(100, 450));
     expect(find.text('−10s'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
 
-    await doubleTapAt(const Offset(500, 450)); // middle is reserved
+    await doubleTapAt(const Offset(500, 450));
     expect(find.text('+10s'), findsNothing);
     expect(find.text('−10s'), findsNothing);
     await tester.pump(const Duration(seconds: 5));
@@ -131,10 +130,9 @@ void main() {
         .cursor;
     expect(cursor(), MouseCursor.defer, reason: 'controls shown → normal pointer');
 
-    // A single tap on the picture (away from the buttons) hides the controls.
     final size = tester.getSize(find.byType(IosPlayerControls));
     await tester.tapAt(Offset(size.width * 0.5, size.height * 0.75));
-    await tester.pump(const Duration(milliseconds: 400)); // double-tap timeout
+    await tester.pump(const Duration(milliseconds: 400));
     expect(cursor(), SystemMouseCursors.none);
 
     await tester.tapAt(Offset(size.width * 0.5, size.height * 0.75));

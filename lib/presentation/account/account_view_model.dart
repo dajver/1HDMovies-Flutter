@@ -13,8 +13,6 @@ class AccountState {
   const AccountState({this.signingIn = false, this.error});
 }
 
-/// Sign in / out (`AuthenticationService` on iOS). The signed-in user itself
-/// comes from [authStateProvider]; sync status from [syncControllerProvider].
 class AccountViewModel extends Notifier<AccountState> {
   @override
   AccountState build() => const AccountState();
@@ -24,7 +22,6 @@ class AccountViewModel extends Notifier<AccountState> {
   bool get canSignIn => canSignInWithGoogle || canSignInWithApple;
   bool get canCancelSignIn => AuthRepository.canCancelGoogleSignIn;
 
-  /// Windows: stop waiting for the browser (the user closed the tab).
   void cancelSignIn() => ref.read(authRepositoryProvider).cancelGoogleSignIn();
 
   Future<void> signInWithGoogle() => _signIn(() => ref.read(authRepositoryProvider).signInWithGoogle());
@@ -38,7 +35,6 @@ class AccountViewModel extends Notifier<AccountState> {
       await signIn();
       if (!ref.mounted) return;
       state = const AccountState();
-      // Pull this account's data down right away (and push local changes up).
       await ref.read(syncControllerProvider.notifier).syncNow();
     } on GoogleSignInException catch (e) {
       if (!ref.mounted) return;
@@ -51,7 +47,6 @@ class AccountViewModel extends Notifier<AccountState> {
       if (ref.mounted) state = const AccountState();
     } on FirebaseAuthException catch (e) {
       if (!ref.mounted) return;
-      // Closing the Apple sheet surfaces as a cancel/unknown error — not worth an alert.
       final cancelled = e.code == 'canceled' || e.code == 'web-context-canceled' || (e.message ?? '').contains('1001');
       state = AccountState(error: cancelled ? null : 'Sign-in failed: ${e.message ?? e.code}');
     } catch (e) {

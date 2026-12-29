@@ -4,9 +4,6 @@ import '../sync/sync_collection.dart';
 import '../sync/synced_store.dart';
 import 'cloud_sync_repository.dart';
 
-/// Resume points keyed by the stable content link (movie / episode page —
-/// never the per-session stream URL). Synced as `playbackProgress`, so you can
-/// stop on one device and resume on another.
 class ProgressRepository {
   ProgressRepository(SharedPreferences prefs, this._cloud) : store = SyncedStore(prefs, 'playbackProgress') {
     _migrateLegacy(prefs);
@@ -16,21 +13,17 @@ class ProgressRepository {
   final SyncedStore store;
   final Map<String, DateTime> _lastUpload = {};
 
-  // Same constants as iOS PlaybackProgressRepository.
   static const minResume = Duration(seconds: 5);
   static const endTail = Duration(seconds: 15);
   static const finishedFraction = 0.85;
   static const cloudUploadInterval = Duration(seconds: 15);
 
-  /// Where to resume, or null if there's nothing worth resuming (unknown,
-  /// under 5 s, in the last 15 s, or past 85% — treated as finished).
   Duration? position(String link) {
     final r = store[link];
     if (r == null || !_isResumable(r)) return null;
     return Duration(milliseconds: (_pos(r) * 1000).round());
   }
 
-  /// Partially watched movies (they carry title / poster), newest first.
   List<SyncedRecord> inProgressMovies() =>
       store.records.values
           .where(
@@ -50,8 +43,6 @@ class ProgressRepository {
     return true;
   }
 
-  /// Saves locally every call; uploads at most every [cloudUploadInterval]
-  /// (or always when [force], e.g. when the player closes).
   Future<void> save(
     String link,
     Duration position,
@@ -63,9 +54,8 @@ class ProgressRepository {
   }) async {
     final pos = position.inMilliseconds / 1000;
     final dur = total.inMilliseconds / 1000;
-    // At the very end: clear instead, so nobody resumes into the credits.
     if (dur > 0 && pos >= dur - endTail.inSeconds) return clear(link);
-    if (pos < 10) return; // just opened — don't overwrite another device's point
+    if (pos < 10) return;
 
     final now = DateTime.now();
     final record = SyncedRecord(link, now, {
@@ -90,7 +80,6 @@ class ProgressRepository {
     _cloud.softDelete(SyncCollection.playbackProgress, link, at);
   }
 
-  /// Earlier builds stored `progress.<link>` = seconds.
   void _migrateLegacy(SharedPreferences prefs) {
     final now = DateTime.now();
     for (final k in prefs.getKeys().where((k) => k.startsWith('progress.')).toList()) {

@@ -5,12 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'batched_prefs_writes.dart';
 
-/// One locally stored record of a synced collection.
-///
-/// [date] is the record's last-writer-wins date (favorite `addedAt`, episode
-/// `watchedAt`, progress `updatedAt`). [data] holds the Firestore-shaped fields
-/// (JSON-safe: no Timestamps) so records round-trip to the cloud unchanged —
-/// including fields this app doesn't use but the native apps do.
 class SyncedRecord {
   final String key;
   final DateTime date;
@@ -26,12 +20,6 @@ class SyncedRecord {
   );
 }
 
-/// Local half of a synced collection: active records + tombstones.
-///
-/// Same model as the iOS app (`SyncTombstone`): deleting a record leaves a
-/// tombstone dated at the deletion until a sync has pushed it to the cloud;
-/// (re-)adding a record clears its tombstone.
-/// Bulk updates (a sync) go through [batch] so they're written once.
 class SyncedStore with BatchedPrefsWrites {
   SyncedStore(this._prefs, this.name) {
     _load();
@@ -46,7 +34,6 @@ class SyncedStore with BatchedPrefsWrites {
   final Map<String, DateTime> _tombstones = {};
   final _changes = StreamController<void>.broadcast();
 
-  /// Fires after every local mutation (including ones applied by a sync).
   Stream<void> get changes => _changes.stream;
 
   String get _recordsKey => 'sync.$name.records';
@@ -66,14 +53,11 @@ class SyncedStore with BatchedPrefsWrites {
     return _save();
   }
 
-  /// Deletes locally and remembers the deletion for the next sync.
   Future<void> delete(String key, DateTime at) {
     _records.remove(key);
     _tombstones[key] = at;
     return _save();
   }
-
-  // ---- used by the sync engine (no tombstone bookkeeping) ----
 
   Future<void> applyRemote(SyncedRecord record) {
     _records[record.key] = record;
@@ -85,11 +69,6 @@ class SyncedStore with BatchedPrefsWrites {
     return _save();
   }
 
-  /// Re-keys everything after a site-domain move ([rewrite] maps an old-host
-  /// link to the live host; [rewriteData] fixes links inside the data).
-  /// Collision rule (iOS `LinkMigration`): a record already under the new key
-  /// was saved after the move, so it wins and the old-host one is dropped.
-  /// Returns whether anything changed.
   Future<bool> rekey(
     String Function(String) rewrite, {
     Map<String, Object?> Function(Map<String, Object?>)? rewriteData,
@@ -109,7 +88,7 @@ class SyncedStore with BatchedPrefsWrites {
       }
       _records.remove(old);
       changed = true;
-      if (_records.containsKey(key)) continue; // newer copy under the live host wins
+      if (_records.containsKey(key)) continue;
       _records[key] = SyncedRecord(key, record.date, data);
     }
     for (final old in _tombstones.keys.toList()) {
@@ -125,7 +104,6 @@ class SyncedStore with BatchedPrefsWrites {
     return changed;
   }
 
-  /// Drops tombstones a sync has handled — unless one was re-dated meanwhile.
   Future<void> clearTombstones(Map<String, DateTime> handled) {
     handled.forEach((k, at) {
       if (_tombstones[k] == at) _tombstones.remove(k);

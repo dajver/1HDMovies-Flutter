@@ -2,11 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:one_hd_movies/data/parsers/site_parser.dart';
 import 'package:one_hd_movies/domain/models.dart';
 
-/// Offline parser tests against minimal hand-written markup that mirrors the
-/// site's structure (only the elements the selectors rely on). When the site
-/// changes, compare its live markup (curl + Config.userAgent) with these.
-
-String card(String link, String name, {String type = 'Movie', String info = '2026', String quality = 'HD'}) => '''
+String card(String link, String name, {String type = 'Movie', String info = '2026', String quality = 'HD'}) =>
+    '''
   <div class="item-film">
     <a href="$link" class="film-mask"></a>
     <div class="film-thumbnail">
@@ -19,7 +16,8 @@ String card(String link, String name, {String type = 'Movie', String info = '202
     </div>
   </div>''';
 
-String slide(String link, String name, {bool cover = true}) => '''
+String slide(String link, String name, {bool cover = true}) =>
+    '''
   <div class="swiper-slide">
     ${cover ? '<div class="slide-cover"><img src="https://img.example/$name-wide.jpg" alt="$name"></div>' : ''}
     <div class="is-caption">
@@ -30,7 +28,8 @@ String slide(String link, String name, {bool cover = true}) => '''
     </div>
   </div>''';
 
-String section(String title, List<String> cards) => '''
+String section(String title, List<String> cards) =>
+    '''
   <section class="section-film-list">
     <div class="section-header"><h2 class="heading-md">$title</h2></div>
     <div class="swiper-wrapper">${cards.map((c) => '<div class="swiper-slide">$c</div>').join()}</div>
@@ -42,7 +41,8 @@ void main() {
   const show = 'https://1hd.one/series/gamma-3/';
 
   test('home: carousel parsed per slide, looping clones and cover-less slides skipped', () {
-    final html = '''
+    final html =
+        '''
       <div id="slider"><div class="swiper-wrapper">
         ${slide(movieB, 'Beta')}${slide(movieA, 'Alpha')}${slide(movieB, 'Beta')}${slide(show, 'NoCover', cover: false)}
       </div></div>
@@ -58,7 +58,8 @@ void main() {
   });
 
   test('cards: type from link, info is year or SS/EPS, duplicates dropped', () {
-    final html = '''<div class="film-list">
+    final html =
+        '''<div class="film-list">
         ${card(movieA, 'Alpha')}${card(movieA, 'Alpha')}${card(show, 'Gamma', type: 'TV Series', info: 'SS 2 / EPS 8')}
       </div>''';
     final items = SiteParser.listing(html);

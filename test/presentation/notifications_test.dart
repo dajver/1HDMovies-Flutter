@@ -12,29 +12,30 @@ const showLink = 'https://1hd.one/series/x/';
 String ep(int e) => 'https://1hd.one/series/x/1-$e/';
 
 MovieDetails show(int episodes) => MovieDetails(
-      name: 'Show',
-      thumbnail: 'p.jpg',
-      link: showLink,
-      type: MediaType.tvShow,
-      description: '',
-      quality: '',
-      duration: '',
-      imdb: '',
-      release: '',
-      genres: const [],
-      casts: const [],
-      countries: const [],
-      productions: const [],
-      years: const [],
-      seasons: [
-        Season(id: 's1', title: 'Season 1', episodes: [
-          for (var e = 1; e <= episodes; e++) Episode(number: 'Episode $e', name: 'Name $e', link: ep(e)),
-        ]),
-      ],
-      related: const [],
-    );
+  name: 'Show',
+  thumbnail: 'p.jpg',
+  link: showLink,
+  type: MediaType.tvShow,
+  description: '',
+  quality: '',
+  duration: '',
+  imdb: '',
+  release: '',
+  genres: const [],
+  casts: const [],
+  countries: const [],
+  productions: const [],
+  years: const [],
+  seasons: [
+    Season(
+      id: 's1',
+      title: 'Season 1',
+      episodes: [for (var e = 1; e <= episodes; e++) Episode(number: 'Episode $e', name: 'Name $e', link: ep(e))],
+    ),
+  ],
+  related: const [],
+);
 
-/// The site, with an episode count that can grow between checks.
 class FakeTitles implements TitleRepository {
   int episodes = 2;
   int calls = 0;
@@ -49,10 +50,9 @@ Future<(ProviderContainer, FakeTitles)> setup() async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final titles = FakeTitles();
-  final c = ProviderContainer.test(overrides: [
-    sharedPreferencesProvider.overrideWithValue(prefs),
-    titleRepositoryProvider.overrideWithValue(titles),
-  ]);
+  final c = ProviderContainer.test(
+    overrides: [sharedPreferencesProvider.overrideWithValue(prefs), titleRepositoryProvider.overrideWithValue(titles)],
+  );
   await c.read(favoritesProvider.notifier).toggle(show(2));
   return (c, titles);
 }
@@ -71,7 +71,7 @@ void main() {
     await vm.checkForNewEpisodes();
     titles.episodes = 4;
 
-    await vm.checkForNewEpisodes(); // within 6 h → skipped
+    await vm.checkForNewEpisodes();
     expect(titles.calls, 1);
     expect(c.read(notificationsProvider).items, isEmpty);
 
@@ -81,7 +81,6 @@ void main() {
     expect(n.latestEpisodeNumber, 'Episode 4');
     expect(n.latestEpisodeName, 'Name 4');
     expect(c.read(notificationsProvider).unreadCount, 1);
-    // The favorite's stored episode list was refreshed too.
     expect(c.read(favoritesRepositoryProvider).shows().single.episodes, hasLength(4));
   });
 
@@ -106,9 +105,9 @@ void main() {
     final (c, titles) = await setup();
     c.listen(continueWatchingProvider, (_, _) {});
     final vm = c.read(notificationsProvider.notifier);
-    await vm.checkForNewEpisodes(); // baseline: 1, 2
-    await c.read(watchedProvider.notifier).markWatched(ep(1)); // only watched episode 1 …
-    await c.read(watchedShowsProvider.notifier).markWatched(showLink); // … then marked the show done
+    await vm.checkForNewEpisodes();
+    await c.read(watchedProvider.notifier).markWatched(ep(1));
+    await c.read(watchedShowsProvider.notifier).markWatched(showLink);
     expect(c.read(continueWatchingProvider), isEmpty);
 
     titles.episodes = 3;

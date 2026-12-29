@@ -18,8 +18,6 @@ class SearchState {
   bool get nothingFound => !showsHistory && !loading && error == null && results.isEmpty;
 }
 
-/// Live, debounced search (`SearchViewModel`). Queries are saved to history
-/// only on submit or when a result is opened — never per keystroke.
 class SearchViewModel extends Notifier<SearchState> {
   static const debounce = Duration(milliseconds: 400);
 
@@ -44,7 +42,6 @@ class SearchViewModel extends Notifier<SearchState> {
     _search(text);
   }
 
-  /// Re-runs a query picked from Recent Searches.
   void runSaved(String query) {
     _debounce?.cancel();
     state = SearchState(query: query);

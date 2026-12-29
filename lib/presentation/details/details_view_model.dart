@@ -15,7 +15,6 @@ class DetailsState {
   Season? get season => (details?.seasons.isEmpty ?? true) ? null : details!.seasons[selectedSeason];
 }
 
-/// `MovieDetailsViewModel`: one per details page.
 class DetailsViewModel extends Notifier<DetailsState> {
   DetailsViewModel(this.url);
   final String url;
@@ -32,7 +31,6 @@ class DetailsViewModel extends Notifier<DetailsState> {
       final d = await ref.read(titleRepositoryProvider).details(url);
       if (!ref.mounted) return;
       state = DetailsState(details: d, selectedSeason: landingSeason(d.seasons, ref.read(watchedProvider)));
-      // Keep a favorited title's saved copy (episode list!) current.
       await ref.read(favoritesProvider.notifier).refreshIfNeeded(d);
     } catch (_) {
       if (ref.mounted) state = const DetailsState(error: 'Could not load details.');
@@ -51,8 +49,6 @@ class DetailsViewModel extends Notifier<DetailsState> {
     if (d != null) await ref.read(watchedShowsProvider.notifier).toggle(d.link);
   }
 
-  // ---- manual episode marks (long-press on iOS) ----
-
   Future<void> markEpisode(Episode e, {required bool watched}) => watched
       ? ref.read(watchedProvider.notifier).markWatched(e.link)
       : ref.read(watchedProvider.notifier).unmarkWatched(e.link);
@@ -63,7 +59,6 @@ class DetailsViewModel extends Notifier<DetailsState> {
     return watched ? notifier.markAll(links) : notifier.unmarkAll(links);
   }
 
-  /// The site has no trailers — a YouTube search for "`title` `year` trailer".
   Uri? trailerUri() {
     final d = state.details;
     if (d == null) return null;
@@ -71,9 +66,6 @@ class DetailsViewModel extends Notifier<DetailsState> {
     return Uri.https('www.youtube.com', '/results', {'search_query': '${d.name} $year trailer'.trim()});
   }
 
-  /// Season to open on (iOS `currentWatchingSeason`): nothing watched → first;
-  /// furthest-watched season has unwatched episodes → that season; it's fully
-  /// watched → the next one.
   static int landingSeason(List<Season> seasons, Set<String> watched) {
     for (var s = seasons.length - 1; s >= 0; s--) {
       final eps = seasons[s].episodes;

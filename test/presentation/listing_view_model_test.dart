@@ -13,13 +13,13 @@ void main() {
       ];
     final c = await makeContainer(catalog: catalog);
     final provider = listingViewModelProvider(ListingSource.movies);
-    c.listen(provider, (_, _) {}); // keep the autoDispose provider alive
+    c.listen(provider, (_, _) {});
     await settle();
 
     final vm = c.read(provider.notifier);
-    await vm.loadMore(); // page 2
-    await vm.loadMore(); // page 3 == page 2 again → nothing new
-    await vm.loadMore(); // ignored: no more pages
+    await vm.loadMore();
+    await vm.loadMore();
+    await vm.loadMore();
 
     final s = c.read(provider);
     expect(s.items.map((m) => m.name), ['Title 1', 'Title 2', 'Title 3']);

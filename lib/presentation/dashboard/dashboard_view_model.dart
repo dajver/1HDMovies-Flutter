@@ -23,7 +23,6 @@ class DashboardState {
     this.homeFailed = false,
   });
 
-  /// Carousel content as poster cards that open details.
   List<MovieItem> get newReleases => [
     for (final f in featured)
       MovieItem(
@@ -35,7 +34,6 @@ class DashboardState {
       ),
   ];
 
-  /// Nothing to show and the home page failed → full-screen error.
   bool get isOffline => homeFailed && featured.isEmpty && movies.isEmpty;
 
   DashboardState copyWith({
@@ -55,8 +53,6 @@ class DashboardState {
   );
 }
 
-/// Loads every dashboard section independently, so one broken page doesn't
-/// blank the rest (`DashboardViewModel.fetchAll` on iOS).
 class DashboardViewModel extends Notifier<DashboardState> {
   @override
   DashboardState build() {
@@ -78,8 +74,6 @@ class DashboardViewModel extends Notifier<DashboardState> {
     }
 
     await Future.wait([
-      // The home page feeds the carousel (and New Releases); its other rows
-      // duplicate the Movies / TV Shows catalogues, so they aren't shown.
       section(
         repo.home(),
         (HomeContent h) => state.copyWith(featured: h.featured, homeLoading: false),

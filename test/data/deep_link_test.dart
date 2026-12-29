@@ -7,14 +7,21 @@ void main() {
 
   group('shareUrl', () {
     test('mirrors the details path on the share host', () {
-      expect(DeepLink.shareUrl('https://1hd.one/movie/dune-123/').toString(),
-          'https://hd-movies-df708.web.app/movie/dune-123/');
-      expect(DeepLink.shareUrl('/series/the-bear-42').toString(), 'https://hd-movies-df708.web.app/series/the-bear-42/');
+      expect(
+        DeepLink.shareUrl('https://1hd.one/movie/dune-123/').toString(),
+        'https://hd-movies-df708.web.app/movie/dune-123/',
+      );
+      expect(
+        DeepLink.shareUrl('/series/the-bear-42').toString(),
+        'https://hd-movies-df708.web.app/series/the-bear-42/',
+      );
     });
 
     test('episode links share the show', () {
-      expect(DeepLink.shareUrl('https://1hd.one/series/the-bear-42/2-3/').toString(),
-          'https://hd-movies-df708.web.app/series/the-bear-42/');
+      expect(
+        DeepLink.shareUrl('https://1hd.one/series/the-bear-42/2-3/').toString(),
+        'https://hd-movies-df708.web.app/series/the-bear-42/',
+      );
     });
 
     test('non-content pages are not shareable', () {
@@ -25,10 +32,14 @@ void main() {
 
   group('detailsUrl', () {
     test('share-host links point at the live site', () {
-      expect(DeepLink.detailsUrl(Uri.parse('https://hd-movies-df708.web.app/movie/dune-123/')),
-          'https://1hd.one/movie/dune-123/');
-      expect(DeepLink.detailsUrl(Uri.parse('https://hd-movies-df708.firebaseapp.com/series/x-1')),
-          'https://1hd.one/series/x-1/');
+      expect(
+        DeepLink.detailsUrl(Uri.parse('https://hd-movies-df708.web.app/movie/dune-123/')),
+        'https://1hd.one/movie/dune-123/',
+      );
+      expect(
+        DeepLink.detailsUrl(Uri.parse('https://hd-movies-df708.firebaseapp.com/series/x-1')),
+        'https://1hd.one/series/x-1/',
+      );
     });
 
     test('onehd:// scheme, both forms', () {

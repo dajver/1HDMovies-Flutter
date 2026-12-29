@@ -9,7 +9,6 @@ import 'package:one_hd_movies/domain/notifications.dart';
 import 'package:one_hd_movies/data/sync/synced_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Counts writes (Windows shared_preferences rewrites its whole file on each).
 class _CountingPrefs extends Fake implements SharedPreferences {
   final values = <String, String>{};
   int writes = 0;
@@ -25,8 +24,6 @@ class _CountingPrefs extends Fake implements SharedPreferences {
   }
 }
 
-/// The sync rules must match the native apps exactly (soft deletes +
-/// last-writer-wins per key), or devices resurrect each other's deletions.
 void main() {
   const uid = 'user1';
   late FakeFirebaseFirestore db;
@@ -40,21 +37,20 @@ void main() {
   const a = 'https://1hd.one/movie/a/';
   const b = 'https://1hd.one/movie/b/';
 
-  CollectionReference<Map<String, dynamic>> col(SyncCollection c) =>
-      db.collection('users').doc(uid).collection(c.path);
+  CollectionReference<Map<String, dynamic>> col(SyncCollection c) => db.collection('users').doc(uid).collection(c.path);
 
   Future<List<Map<String, dynamic>>> docs(SyncCollection c) async =>
       (await col(c).get()).docs.map((d) => d.data()).toList();
 
   Map<String, dynamic> cloudFavorite(String link, DateTime at, {bool deleted = false}) => {
-        'linkToDetails': link,
-        'name': 'Cloud $link',
-        'type': 'Movie',
-        'watchMovieLinkWithEpisodeId': link, // field only the native apps use
-        'addedAt': Timestamp.fromDate(at),
-        'updatedAt': Timestamp.fromDate(at),
-        'deleted': deleted,
-      };
+    'linkToDetails': link,
+    'name': 'Cloud $link',
+    'type': 'Movie',
+    'watchMovieLinkWithEpisodeId': link,
+    'addedAt': Timestamp.fromDate(at),
+    'updatedAt': Timestamp.fromDate(at),
+    'deleted': deleted,
+  };
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -166,8 +162,13 @@ void main() {
   });
 
   group('playback progress merges content, newest wins', () {
-    Map<String, dynamic> cloudProgress(double pos, DateTime at) =>
-        {'contentLink': a, 'position': pos, 'duration': 6000.0, 'updatedAt': Timestamp.fromDate(at), 'deleted': false};
+    Map<String, dynamic> cloudProgress(double pos, DateTime at) => {
+      'contentLink': a,
+      'position': pos,
+      'duration': 6000.0,
+      'updatedAt': Timestamp.fromDate(at),
+      'deleted': false,
+    };
 
     test('newer cloud position is applied locally', () async {
       await progress.put(SyncedRecord(a, t1, {'position': 100.0, 'duration': 6000.0}));
@@ -201,7 +202,6 @@ void main() {
     });
   });
 
-  // Episode snapshots & notifications: never deleted; newest date wins.
   group('snapshots & notifications', () {
     late NotificationsRepository repo;
     setUp(() async {
@@ -211,7 +211,9 @@ void main() {
     test('newer cloud snapshot replaces the local one; older is overwritten by local', () async {
       await repo.applyRemoteSnapshot(EpisodeSnapshot(a, ['e1'], t1));
       await db.collection('users').doc(uid).collection('episodeSnapshots').add({
-        'linkToDetails': a, 'knownEpisodeLinks': ['e1', 'e2'], 'lastCheckedAt': Timestamp.fromDate(t2),
+        'linkToDetails': a,
+        'knownEpisodeLinks': ['e1', 'e2'],
+        'lastCheckedAt': Timestamp.fromDate(t2),
       });
       await sync.syncNotifications(repo);
       expect(repo.snapshot(a)!.knownEpisodeLinks, ['e1', 'e2']);
@@ -224,19 +226,28 @@ void main() {
 
     test('a "read" on the same batch propagates both ways; a newer batch wins outright', () async {
       final batch = ShowNotification(
-        showLink: a, showName: 'A', showThumbnail: '', newEpisodeCount: 2,
-        latestEpisodeNumber: 'Episode 2', latestEpisodeName: '', detectedAt: t2, isRead: false,
+        showLink: a,
+        showName: 'A',
+        showThumbnail: '',
+        newEpisodeCount: 2,
+        latestEpisodeNumber: 'Episode 2',
+        latestEpisodeName: '',
+        detectedAt: t2,
+        isRead: false,
       );
       await repo.applyRemoteNotification(batch);
-      await sync.syncNotifications(repo); // uploads it
+      await sync.syncNotifications(repo);
       final col = db.collection('users').doc(uid).collection('showNotifications');
-      await (await col.get()).docs.single.reference.update({'isRead': true}); // read on another device
+      await (await col.get()).docs.single.reference.update({'isRead': true});
 
       await sync.syncNotifications(repo);
       expect(repo.notification(a)!.isRead, isTrue);
 
       await repo.addNewEpisodes(
-        showLink: a, showName: 'A', showThumbnail: '', at: t3,
+        showLink: a,
+        showName: 'A',
+        showThumbnail: '',
+        at: t3,
         newEpisodes: const [Episode(number: 'Episode 3', name: '', link: 'e3')],
       );
       await sync.drain();

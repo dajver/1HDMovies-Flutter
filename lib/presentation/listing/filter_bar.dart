@@ -5,8 +5,6 @@ import '../../domain/filter.dart';
 import '../common/focusable.dart';
 import '../common/ios_style.dart';
 
-/// Horizontal filter chips (`FilterBarView`): Genre · Country · Year · Sort,
-/// plus a reset button once anything is set.
 class FilterBar extends StatelessWidget {
   final FilterOptions filters;
   final ValueChanged<FilterOptions> onChanged;
@@ -69,15 +67,12 @@ class FilterBar extends StatelessWidget {
 class _FilterChip extends StatelessWidget {
   final String title;
 
-  /// Chosen value, '' when unset (chip shows [title] in gray).
   final String value;
   final List<String> options;
   final ValueChanged<String> onSelected;
 
-  /// Adds an "All" entry that clears the value.
   final bool includeAll;
 
-  /// Which entry gets the checkmark (defaults to [value]).
   final String? selectedOverride;
 
   const _FilterChip({
@@ -90,7 +85,6 @@ class _FilterChip extends StatelessWidget {
   });
 
   Future<void> _open(BuildContext context) async {
-    // '' stands for "All" (clears the filter).
     final picked = await showIosPicker<String>(
       context,
       options: [if (includeAll) ('', 'All'), for (final o in options) (o, o)],

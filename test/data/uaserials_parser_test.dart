@@ -26,7 +26,9 @@ void main() {
         'https://uaserials.my/67-pustitisya-berega.html',
         'https://uaserials.my/68-pustitisya-berega-sezon-2.html',
       ]);
-      expect(UaserialsParser.searchCandidates(search, 'пуститися берега'), ['https://uaserials.my/67-pustitisya-berega.html']);
+      expect(UaserialsParser.searchCandidates(search, 'пуститися берега'), [
+        'https://uaserials.my/67-pustitisya-berega.html',
+      ]);
     });
 
     test('year from the "Рік:" line, ±1', () {
@@ -38,14 +40,16 @@ void main() {
     });
 
     test('player embed (lazy data-src), not the trailer', () {
-      const page = '<iframe class="lazyload" title="Трейлер" data-src="https://hdvbua.pro/trailer/5065"></iframe>'
+      const page =
+          '<iframe class="lazyload" title="Трейлер" data-src="https://hdvbua.pro/trailer/5065"></iframe>'
           '<iframe class="lazyload" title="Плеєр" data-src="https://hdvbua.pro/embed/5065/b0c42c552"></iframe>';
       expect(UaserialsParser.embedUrl(page), 'https://hdvbua.pro/embed/5065/b0c42c552');
     });
   });
 
   group('hdvbua playlist (N сезон → dub → N серія)', () {
-    const file = '[{"title":"1 сезон","folder":['
+    const file =
+        '[{"title":"1 сезон","folder":['
         '{"title":"Субтитри","folder":[{"title":"1 серія","file":"https://s30.hdvbua.pro/a/sub/hls/index.m3u8"}]},'
         '{"title":"Так Треба Продакшн","folder":[{"title":"1 серія","file":"https://s30.hdvbua.pro/a/ttp1/hls/index.m3u8"},'
         '{"title":"2 серія","file":"https://s30.hdvbua.pro/a/ttp2/hls/index.m3u8"}]}]},'

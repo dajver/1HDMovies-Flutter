@@ -7,7 +7,6 @@ import '../common/movie_widgets.dart';
 import 'filter_bar.dart';
 import 'listing_view_model.dart';
 
-/// `AllMoviesView` / `AllTvShowsView` / `GenreMoviesView`.
 class ListingScreen extends ConsumerStatefulWidget {
   final ListingSource source;
   const ListingScreen({super.key, required this.source});
@@ -39,12 +38,10 @@ class _ListingScreenState extends ConsumerState<ListingScreen> {
   Widget build(BuildContext context) {
     final s = ref.watch(listingViewModelProvider(widget.source));
 
-    // New filters → back to the top of the grid.
     ref.listen(listingViewModelProvider(widget.source).select((s) => s.filters), (_, _) {
       if (_scroll.hasClients) _scroll.jumpTo(0);
     });
 
-    // Tall (desktop) windows may not scroll yet after a page — keep filling.
     ref.listen(listingViewModelProvider(widget.source), (_, next) {
       if (next.loading || !next.hasMore || next.error != null) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {

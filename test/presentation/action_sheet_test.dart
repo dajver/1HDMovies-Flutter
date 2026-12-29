@@ -5,18 +5,27 @@ import 'package:one_hd_movies/presentation/common/ios_style.dart';
 
 void main() {
   testWidgets('menu actions are white, destructive ones red (app primary colour is red)', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData(brightness: Brightness.dark, colorScheme: const ColorScheme.dark(primary: Ios.red)),
-      home: Builder(
-        builder: (context) => TextButton(
-          onPressed: () => showIosActions(context, title: 'Movie', actions: [
-            IosAction('Open Movie', () {}),
-            IosAction('Remove from Continue Watching', () {}, destructive: true),
-          ]),
-          child: const Text('open'),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          brightness: Brightness.dark,
+          colorScheme: const ColorScheme.dark(primary: Ios.red),
+        ),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showIosActions(
+              context,
+              title: 'Movie',
+              actions: [
+                IosAction('Open Movie', () {}),
+                IosAction('Remove from Continue Watching', () {}, destructive: true),
+              ],
+            ),
+            child: const Text('open'),
+          ),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 

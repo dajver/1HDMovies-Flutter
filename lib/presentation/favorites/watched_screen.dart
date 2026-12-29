@@ -6,7 +6,6 @@ import '../common/ios_style.dart';
 import '../common/library_notifiers.dart';
 import '../common/movie_widgets.dart';
 
-/// `WatchedView`: favorites marked show-level watched.
 class WatchedScreen extends ConsumerWidget {
   const WatchedScreen({super.key});
 

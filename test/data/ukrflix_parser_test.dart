@@ -3,18 +3,21 @@ import 'package:one_hd_movies/data/parsers/ukrflix_parser.dart';
 
 void main() {
   test('sitemap index → title sitemaps; pages indexed by slug, audiobooks skipped', () {
-    const index = '<sitemapindex><sitemap><loc>https://ukrflix.com/sitemap-main.xml</loc></sitemap>'
+    const index =
+        '<sitemapindex><sitemap><loc>https://ukrflix.com/sitemap-main.xml</loc></sitemap>'
         '<sitemap><loc>https://ukrflix.com/sitemap-news-1.xml</loc></sitemap>'
         '<sitemap><loc>https://ukrflix.com/sitemap-news-2.xml</loc></sitemap></sitemapindex>';
     expect(UkrflixParser.titleSitemaps(index), [
       'https://ukrflix.com/sitemap-news-1.xml',
       'https://ukrflix.com/sitemap-news-2.xml',
     ]);
-    final slugs = UkrflixParser.indexBySlug(UkrflixParser.locs('''
+    final slugs = UkrflixParser.indexBySlug(
+      UkrflixParser.locs('''
       <urlset><url><loc>https://ukrflix.com/filmy/6656-the-innocent.html</loc></url>
       <url><loc>https://ukrflix.com/serialy/17191-the-innocent.html</loc></url>
       <url><loc>https://ukrflix.com/serialy/14792-the-innocent-man.html</loc></url>
-      <url><loc>https://ukrflix.com/audioknygy/12-the-innocent.html</loc></url></urlset>'''));
+      <url><loc>https://ukrflix.com/audioknygy/12-the-innocent.html</loc></url></urlset>'''),
+    );
     expect(slugs['the-innocent'], [
       'https://ukrflix.com/filmy/6656-the-innocent.html',
       'https://ukrflix.com/serialy/17191-the-innocent.html',

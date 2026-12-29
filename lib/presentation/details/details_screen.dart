@@ -14,8 +14,6 @@ import '../common/navigation.dart';
 import 'details_view_model.dart';
 import 'details_widgets.dart';
 
-/// `MovieDetailsView`: iPhone = vertical layout, iPad / desktop = poster beside
-/// info. UI only — state lives in [detailsViewModelProvider].
 class DetailsScreen extends ConsumerWidget {
   final String url;
   const DetailsScreen({super.key, required this.url});
@@ -52,8 +50,6 @@ class DetailsScreen extends ConsumerWidget {
   }
 }
 
-/// Shares our hosted link (opens the app when installed, else the website) —
-/// never the 1hd URL itself, which can't open the app.
 class _ShareButton extends StatelessWidget {
   final MovieDetails details;
   final Uri url;
@@ -71,7 +67,6 @@ class _ShareButton extends StatelessWidget {
       icon: CupertinoIcons.share,
       tooltip: 'Share',
       onTap: () {
-        // iPad / Mac anchor the share sheet to the button.
         final box = context.findRenderObject() as RenderBox?;
         final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
         SharePlus.instance.share(
@@ -99,7 +94,6 @@ class _FavoriteButton extends ConsumerWidget {
   }
 }
 
-/// Show-level watched toggle (iOS toolbar eye).
 class _WatchedButton extends ConsumerWidget {
   final String link;
   final VoidCallback onTap;
@@ -130,8 +124,6 @@ class _DetailsBody extends ConsumerWidget {
     final watched = ref.watch(watchedProvider);
     return Ios.isRegular(context) ? _regular(context, watched) : _compact(context, watched);
   }
-
-  // ---------------------------------------------------------------- layouts
 
   Widget _compact(BuildContext context, Set<String> watched) {
     return Column(
@@ -189,8 +181,6 @@ class _DetailsBody extends ConsumerWidget {
       ]),
     );
   }
-
-  // --------------------------------------------------------------- sections
 
   Widget _poster(BuildContext context, {required double height, required double width, required double radius}) {
     return IosFocusable(
@@ -257,7 +247,6 @@ class _DetailsBody extends ConsumerWidget {
     ],
   );
 
-  /// Clickable capsule chips; each opens its listing.
   Widget _tagRow(BuildContext context, String label, List<TagRef> tags) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -329,7 +318,7 @@ class _DetailsBody extends ConsumerWidget {
     text: 'Watch Now',
     color: Ios.red,
     expanded: expanded,
-    autofocus: true, // remote: start on the main action
+    autofocus: true,
     onTap: () => AppRoutes.watch(context, title: d.name, url: d.link, thumbnail: d.thumbnail),
   );
 
@@ -357,7 +346,7 @@ class _DetailsBody extends ConsumerWidget {
               SeasonChip(
                 text: d.seasons[i].title,
                 selected: i == state.selectedSeason,
-                autofocus: i == state.selectedSeason, // remote: start on the current season
+                autofocus: i == state.selectedSeason,
                 onTap: () => vm.selectSeason(i),
                 onLongPress: () => _seasonMenu(context, d.seasons[i], watched),
               ),
@@ -402,7 +391,6 @@ class _DetailsBody extends ConsumerWidget {
     );
   }
 
-  /// A partially watched season offers both.
   void _seasonMenu(BuildContext context, Season s, Set<String> watched) {
     final links = s.episodes.map((e) => e.link);
     showIosActions(

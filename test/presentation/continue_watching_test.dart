@@ -11,14 +11,14 @@ import 'fakes.dart';
 String ep(int s, int e) => 'https://1hd.one/series/x/$s-$e/';
 
 FavoriteShow show({String link = 'https://1hd.one/series/x/', int seasons = 2, int perSeason = 3}) => FavoriteShow(
-      link: link,
-      name: 'Show',
-      thumbnail: '',
-      episodes: [
-        for (var s = 1; s <= seasons; s++)
-          for (var e = 1; e <= perSeason; e++) Episode(number: 'Episode $e', name: 'S${s}E$e', link: ep(s, e)),
-      ],
-    );
+  link: link,
+  name: 'Show',
+  thumbnail: '',
+  episodes: [
+    for (var s = 1; s <= seasons; s++)
+      for (var e = 1; e <= perSeason; e++) Episode(number: 'Episode $e', name: 'S${s}E$e', link: ep(s, e)),
+  ],
+);
 
 List<ContinueWatchingItem> build({
   List<FavoriteShow>? shows,
@@ -27,15 +27,14 @@ List<ContinueWatchingItem> build({
   Set<String> watchedShows = const {},
   Set<String> resumable = const {},
   List<SyncedRecord> movies = const [],
-}) =>
-    buildContinueWatching(
-      favoriteShows: shows ?? [show()],
-      watchedEpisodes: watched,
-      watchedDates: dates,
-      watchedShows: watchedShows,
-      isResumable: resumable.contains,
-      inProgressMovies: movies,
-    );
+}) => buildContinueWatching(
+  favoriteShows: shows ?? [show()],
+  watchedEpisodes: watched,
+  watchedDates: dates,
+  watchedShows: watchedShows,
+  isResumable: resumable.contains,
+  inProgressMovies: movies,
+);
 
 void main() {
   group('shows (iOS ContinueWatchingViewModel rules)', () {
@@ -86,27 +85,29 @@ void main() {
 
   group('view model with real repositories', () {
     MovieDetails favoriteShow() => MovieDetails(
-          name: 'Show',
-          thumbnail: 'poster.jpg',
-          link: 'https://1hd.one/series/x/',
-          type: MediaType.tvShow,
-          description: '',
-          quality: '',
-          duration: '',
-          imdb: '',
-          release: '',
-          genres: const [],
-          casts: const [],
-          countries: const [],
-          productions: const [],
-          years: const [],
-          seasons: [
-            Season(id: 's1', title: 'Season 1', episodes: [
-              for (var e = 1; e <= 3; e++) Episode(number: 'Episode $e', name: '', link: ep(1, e)),
-            ]),
-          ],
-          related: const [],
-        );
+      name: 'Show',
+      thumbnail: 'poster.jpg',
+      link: 'https://1hd.one/series/x/',
+      type: MediaType.tvShow,
+      description: '',
+      quality: '',
+      duration: '',
+      imdb: '',
+      release: '',
+      genres: const [],
+      casts: const [],
+      countries: const [],
+      productions: const [],
+      years: const [],
+      seasons: [
+        Season(
+          id: 's1',
+          title: 'Season 1',
+          episodes: [for (var e = 1; e <= 3; e++) Episode(number: 'Episode $e', name: '', link: ep(1, e))],
+        ),
+      ],
+      related: const [],
+    );
 
     test('watching an episode surfaces the show; Remove marks it show-level watched', () async {
       final c = await makeContainer();
@@ -128,9 +129,10 @@ void main() {
       final c = await makeContainer();
       c.listen(continueWatchingProvider, (_, _) {});
       const url = 'https://1hd.one/movie/m/';
-      await c.read(progressRepositoryProvider).save(url, const Duration(minutes: 20), const Duration(minutes: 100),
-          title: 'Movie M', contentType: 'Movie');
-      await settle(); // change stream → recompute
+      await c
+          .read(progressRepositoryProvider)
+          .save(url, const Duration(minutes: 20), const Duration(minutes: 100), title: 'Movie M', contentType: 'Movie');
+      await settle();
       final item = c.read(continueWatchingProvider).single;
       expect(item.title, 'Movie M');
 
@@ -143,8 +145,15 @@ void main() {
     test('past 85% the movie counts as finished', () async {
       final c = await makeContainer();
       c.listen(continueWatchingProvider, (_, _) {});
-      await c.read(progressRepositoryProvider).save('https://1hd.one/movie/m/', const Duration(minutes: 90),
-          const Duration(minutes: 100), title: 'M', contentType: 'Movie');
+      await c
+          .read(progressRepositoryProvider)
+          .save(
+            'https://1hd.one/movie/m/',
+            const Duration(minutes: 90),
+            const Duration(minutes: 100),
+            title: 'M',
+            contentType: 'Movie',
+          );
       await settle();
       expect(c.read(continueWatchingProvider), isEmpty);
     });

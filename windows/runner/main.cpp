@@ -15,9 +15,6 @@ void SetRegistryString(const std::wstring& key, const wchar_t* name, const std::
                     static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
 }
 
-// Registers the onehd:// scheme for the current user, pointing at this exe, so
-// the share page's "Open in 1HD Movies" button launches the app. Done on every
-// launch because the app is a portable zip that can be moved anywhere.
 void RegisterUrlScheme() {
   wchar_t exe[MAX_PATH] = {};
   if (::GetModuleFileNameW(nullptr, exe, MAX_PATH) == 0) return;
@@ -29,25 +26,19 @@ void RegisterUrlScheme() {
   SetRegistryString(key + L"\\shell\\open\\command", nullptr, L"\"" + path + L"\" \"%1\"");
 }
 
-}  // namespace
+}
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
-  // A link opened while the app is already running goes to that window
-  // (app_links delivers it via WM_COPYDATA) instead of starting a second copy.
   if (SendAppLinkToInstance()) {
     return EXIT_SUCCESS;
   }
   RegisterUrlScheme();
 
-  // Attach to console when present (e.g., 'flutter run') or create a
-  // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
     CreateAndAttachConsole();
   }
 
-  // Initialize COM, so that it is available for use in the library and/or
-  // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
   flutter::DartProject project(L"data");

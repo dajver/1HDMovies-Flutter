@@ -3,9 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'focusable.dart';
 import 'ios_style.dart';
 
-/// SwiftUI `List(.insetGrouped)` building blocks: section header / footer,
-/// a rounded group with hairline separators, and a row.
-
 class IosSectionHeader extends StatelessWidget {
   final String text;
   const IosSectionHeader(this.text, {super.key});

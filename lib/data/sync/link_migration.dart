@@ -5,11 +5,6 @@ import '../repositories/progress_repository.dart';
 import '../repositories/watched_repository.dart';
 import '../repositories/watched_shows_repository.dart';
 
-/// After a site-domain move, saved records are still keyed by links on the
-/// old host, so they stop matching freshly scraped links (favorites look
-/// broken, history looks lost). Re-keys everything to the live host — port of
-/// iOS `LinkMigration`. Runs at launch and before every sync (cloud records
-/// are re-keyed by `CloudSyncRepository.migrateStoredLinks`).
 class LinkMigration {
   LinkMigration({
     required this.favorites,
@@ -25,7 +20,6 @@ class LinkMigration {
   final ProgressRepository progress;
   final NotificationsRepository notifications;
 
-  /// Returns whether anything was re-keyed.
   Future<bool> runLocal() async {
     final live = SiteDomain.live;
     final results = await Future.wait([
@@ -38,7 +32,6 @@ class LinkMigration {
     return results.any((r) => r);
   }
 
-  /// Links inside a favorite document: watch links and every episode link.
   static Map<String, Object?> migrateFavoriteData(Map<String, Object?> data) {
     final out = Map<String, Object?>.of(data);
     for (final f in const ['linkToWatch', 'watchMovieLinkWithEpisodeId']) {

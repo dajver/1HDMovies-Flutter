@@ -1,8 +1,5 @@
 import 'dart:ui';
 
-/// How subtitles look in the player (Settings → Player → Subtitles).
-/// Port of iOS `SubtitleStyle`; stored as JSON, decoded tolerantly so a new
-/// field added later doesn't reset the others.
 enum SubtitleFont {
   standard('Default'),
   rounded('Rounded'),
@@ -12,7 +9,6 @@ enum SubtitleFont {
   const SubtitleFont(this.label);
   final String label;
 
-  /// System fonts per platform, first available wins.
   List<String>? get families => switch (this) {
     SubtitleFont.standard => null,
     SubtitleFont.rounded => const ['SF Pro Rounded', '.SF UI Rounded', 'Arial Rounded MT Bold', 'Segoe UI'],
@@ -51,10 +47,8 @@ class SubtitleStyle {
   final SubtitleBackground background;
   final double backgroundOpacity;
 
-  /// Distance from the bottom of the player, in points.
   final double bottomOffset;
 
-  /// Turn subtitles on automatically when a stream has them (English first).
   final bool enabledByDefault;
 
   static const fontSizeMin = 12.0, fontSizeMax = 40.0;
@@ -106,7 +100,6 @@ class SubtitleStyle {
     'enabledByDefault': enabledByDefault,
   };
 
-  /// Missing / unknown values fall back to defaults individually.
   factory SubtitleStyle.fromJson(Map<String, dynamic> j) {
     const d = SubtitleStyle();
     T pick<T extends Enum>(List<T> values, Object? name, T fallback) =>

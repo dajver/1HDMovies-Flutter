@@ -8,9 +8,18 @@ import 'fakes.dart';
 void main() {
   test('home page feeds the carousel and New Releases; catalogues feed Movies / TV Shows', () async {
     final catalog = FakeCatalog()
-      ..homeContent = const HomeContent(featured: [
-        FeaturedItem(name: 'Hero', backdrop: 'b.jpg', link: 'https://1hd.one/movie/hero/', info: 'HD · Movie · 2026', description: ''),
-      ], sections: [])
+      ..homeContent = const HomeContent(
+        featured: [
+          FeaturedItem(
+            name: 'Hero',
+            backdrop: 'b.jpg',
+            link: 'https://1hd.one/movie/hero/',
+            info: 'HD · Movie · 2026',
+            description: '',
+          ),
+        ],
+        sections: [],
+      )
       ..pages[ListingSource.movies] = [
         [movie('m1')],
       ]

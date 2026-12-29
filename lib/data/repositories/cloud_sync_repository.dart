@@ -11,16 +11,6 @@ import '../sync/sync_collection.dart';
 import '../sync/synced_store.dart';
 import 'notifications_repository.dart';
 
-/// Cross-device sync with the native apps' Firestore data — a port of the iOS
-/// `FirebaseSyncService` rules, which every client must follow identically:
-///
-/// - every record is keyed by a site URL and carries a date;
-/// - a cloud doc is either active or a tombstone (`deleted: true`) — deleting
-///   never removes a doc, it soft-deletes it;
-/// - both sides reconcile **last-writer-wins by date**, per key.
-///
-/// Without this, a plain "upload what's missing / download what's missing"
-/// union resurrects anything removed on one device from another device's copy.
 class CloudSyncRepository {
   CloudSyncRepository({required String? Function() uid, FirebaseFirestore Function()? firestore})
     : _uid = uid, // ignore: prefer_initializing_formals
@@ -34,9 +24,6 @@ class CloudSyncRepository {
   CollectionReference<Map<String, dynamic>> _col(SyncCollection c, String uid) =>
       _firestore().collection('users').doc(uid).collection(c.path);
 
-  // ------------------------------------------------------------------ codec
-
-  /// Local record → cloud fields (without `deleted` / `updatedAt`).
   static Map<String, Object?> toCloud(SyncCollection c, SyncedRecord r) => switch (c) {
     SyncCollection.favorites => {...r.data, c.keyField: r.key, 'addedAt': Timestamp.fromDate(r.date)},
     SyncCollection.watched ||
@@ -44,7 +31,6 @@ class CloudSyncRepository {
     SyncCollection.playbackProgress => {...r.data, c.keyField: r.key},
   };
 
-  /// Cloud doc → local record (Timestamps dropped; the date is kept separately).
   static SyncedRecord fromCloud(SyncCollection c, String key, Map<String, dynamic> data, DateTime date) {
     final fields = <String, Object?>{};
     data.forEach((k, v) {
@@ -78,16 +64,10 @@ class CloudSyncRepository {
     'updatedAt': Timestamp.fromDate(at),
   };
 
-  // --------------------------------------------- single-record writes (live)
-
-  /// Writes for one record are chained so they land in issue order: each is a
-  /// query-then-write, so e.g. a throttled progress upload racing the
-  /// "finished" clear could otherwise re-create a doc that was just deleted.
   final Map<String, Future<void>> _chains = {};
 
   void _enqueue(SyncCollection c, String key, Future<void> Function() op) => _enqueueNamed(c.path, key, op);
 
-  /// Waits for in-flight single-record writes (done before a full sync).
   Future<void> drain() => Future.wait(_chains.values.toList());
 
   QueryDocumentSnapshot<Map<String, dynamic>>? _newest(
@@ -101,7 +81,6 @@ class CloudSyncRepository {
     return best;
   }
 
-  /// Upserts one active record, LWW against whatever the cloud holds.
   void upsert(SyncCollection c, SyncedRecord record) {
     final uid = _uid();
     if (uid == null) return;
@@ -118,7 +97,6 @@ class CloudSyncRepository {
     });
   }
 
-  /// Soft-deletes one record (writes a tombstone if the cloud never had it).
   void softDelete(SyncCollection c, String key, DateTime at) {
     final uid = _uid();
     if (uid == null) return;
@@ -134,9 +112,6 @@ class CloudSyncRepository {
     });
   }
 
-  // ------------------------------------------------------------- full sync
-
-  /// Reconciles every collection. Returns false when signed out.
   Future<bool> syncAll(Map<SyncCollection, SyncedStore> stores) async {
     final uid = _uid();
     if (uid == null) return false;
@@ -147,14 +122,8 @@ class CloudSyncRepository {
     return true;
   }
 
-  /// Last-writer-wins per key:
-  /// - local record vs cloud tombstone: newer side wins (delete locally / re-activate cloud);
-  /// - local tombstone vs cloud record: likewise (soft-delete cloud / re-insert locally);
-  /// - present on one side only: copy it over (tombstones included);
-  /// - active on both: progress merges content LWW; the others have nothing to merge.
   @visibleForTesting
   Future<void> reconcile(SyncCollection c, SyncedStore store, String uid) =>
-      // One local write for the whole pass (see BatchedPrefsWrites).
       store.batch(() => _reconcile(c, store, uid));
 
   Future<void> _reconcile(SyncCollection c, SyncedStore store, String uid) async {
@@ -183,19 +152,17 @@ class CloudSyncRepository {
     }
 
     for (final MapEntry(:key, value: deletedAt) in tombstones.entries) {
-      if (locals.containsKey(key)) continue; // re-added since; its own date settles it
+      if (locals.containsKey(key)) continue;
       final entry = cloud[key];
       if (entry == null) {
         await col.add(_tombstone(c, key, deletedAt));
       } else if (entry.deleted) {
-        // Cloud already knows.
       } else if (deletedAt.isAfter(entry.date)) {
         await entry.ref.update({'deleted': true, 'updatedAt': Timestamp.fromDate(deletedAt)});
       } else {
         await store.applyRemote(fromCloud(c, key, entry.data, entry.date));
       }
     }
-    // Only the tombstones handled here — a deletion made during the sync stays queued.
     await store.clearTombstones(tombstones);
 
     for (final MapEntry(:key, value: entry) in cloud.entries) {
@@ -205,8 +172,6 @@ class CloudSyncRepository {
     }
   }
 
-  /// One entry per key. Older builds could leave several docs for one key; the
-  /// newest wins and the rest are deleted.
   Future<Map<String, _CloudEntry>> _loadCloud(SyncCollection c, CollectionReference<Map<String, dynamic>> col) async {
     final result = <String, _CloudEntry>{};
     for (final doc in (await col.get()).docs) {
@@ -226,13 +191,7 @@ class CloudSyncRepository {
     }
     return result;
   }
-  // ---------------------------------------------- domain-move link migration
 
-  /// Re-keys site links stored in cloud docs to the live host, with field
-  /// updates in place (iOS `migrateStoredLinks`). Must run before reconciling:
-  /// records are matched by link, so old-host docs would otherwise be
-  /// duplicated. If a doc already exists under the live-host key it was
-  /// written after the move, so the old-host doc is dropped.
   Future<void> migrateStoredLinks() async {
     final uid = _uid();
     if (uid == null) return;
@@ -310,11 +269,6 @@ class CloudSyncRepository {
     }
   }
 
-  // ------------------------------------- episode snapshots & notifications
-  //
-  // Never deleted. Snapshots: newest `lastCheckedAt` wins. Notifications: newest
-  // `detectedAt` wins; on the same batch a "read" propagates (iOS rules).
-
   static const _snapshots = 'episodeSnapshots';
   static const _notifications = 'showNotifications';
 
@@ -391,7 +345,6 @@ class CloudSyncRepository {
     });
   }
 
-  /// Full pass: push every local snapshot / notification, then pull newer ones.
   Future<void> syncNotifications(NotificationsRepository repo) async {
     final uid = _uid();
     if (uid == null) return;

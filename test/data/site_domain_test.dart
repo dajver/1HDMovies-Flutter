@@ -28,7 +28,7 @@ void main() {
     });
 
     test('stops waiting once the top-ranked host answers', () async {
-      final never = Completer<String?>(); // dead hosts that never time out
+      final never = Completer<String?>();
       SiteDomain.probeHost = (h) => h == '1hd.one' ? Future.value(h) : never.future;
       expect(await SiteDomain.rediscover().timeout(const Duration(seconds: 1)), isTrue);
       expect(SiteDomain.host, '1hd.one');
@@ -36,7 +36,7 @@ void main() {
 
     test('a redirect teaches a brand-new host, which then ranks first', () async {
       SiteDomain.debugReset(host: '1hd.art');
-      SiteDomain.probeHost = (h) async => h == '1hd.one' ? '1hd.newtld' : null; // 1hd.one 301 → 1hd.newtld
+      SiteDomain.probeHost = (h) async => h == '1hd.one' ? '1hd.newtld' : null;
       await SiteDomain.rediscover();
       expect(SiteDomain.host, '1hd.newtld');
       expect(SiteDomain.knownHosts, contains('1hd.newtld'));
@@ -75,11 +75,17 @@ void main() {
     test('local: re-keys records, tombstones and episode links; a newer live-host copy wins', () async {
       final prefs = await SharedPreferences.getInstance();
       final store = SyncedStore(prefs, 'favorites');
-      await store.put(SyncedRecord('https://1hd.art/series/a/', DateTime(2026), {
-        'seasonsList': [
-          {'episodes': [{'link': 'https://1hd.art/series/a/1-1/'}]},
-        ],
-      }));
+      await store.put(
+        SyncedRecord('https://1hd.art/series/a/', DateTime(2026), {
+          'seasonsList': [
+            {
+              'episodes': [
+                {'link': 'https://1hd.art/series/a/1-1/'},
+              ],
+            },
+          ],
+        }),
+      );
       await store.put(SyncedRecord('https://1hd.art/movie/b/', DateTime(2025), {'name': 'old copy'}));
       await store.put(SyncedRecord('https://1hd.one/movie/b/', DateTime(2026), {'name': 'saved after the move'}));
       await store.delete('https://1hd.art/movie/c/', DateTime(2026));

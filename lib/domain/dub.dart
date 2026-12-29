@@ -1,10 +1,7 @@
-/// What a 1hd watch page says about the item being played — enough to find the
-/// same title on another site (iOS `WatchPageInfo`).
 class WatchPageInfo {
   final String title;
   final int? year;
 
-  /// Both set for a TV episode (from `/series/<slug>/<season>-<episode>/`).
   final int? season;
   final int? episode;
 
@@ -24,13 +21,10 @@ class WatchPageInfo {
   int get hashCode => Object.hash(title, year, season, episode);
 }
 
-/// A Ukrainian-dubbed stream of the item being played (from UAFLIX).
 class DubSource {
-  /// Shown in the Audio picker, e.g. "Українська · багатоголосий закадровий".
   final String name;
   final String streamUrl;
 
-  /// Sent as Referer / Origin by the player (the embed host requires it).
   final String referer;
 
   const DubSource({required this.name, required this.streamUrl, required this.referer});

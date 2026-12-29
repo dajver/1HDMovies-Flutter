@@ -5,8 +5,6 @@ import '../common/focusable.dart';
 import '../common/ios_style.dart';
 import '../common/movie_widgets.dart';
 
-/// Horizontal chip strip that scrolls the selected chip to the center on
-/// first layout (the iOS season strip's `scrollTo(anchor: .center)`).
 class CenteredStrip extends StatefulWidget {
   final int selected;
   final List<Widget> children;
@@ -23,7 +21,6 @@ class _CenteredStripState extends State<CenteredStrip> {
   @override
   void initState() {
     super.initState();
-    // Scroll only this strip (Scrollable.ensureVisible would also move the page).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final chip = _keys[widget.selected].currentContext?.findRenderObject() as RenderBox?;
       final strip = context.findRenderObject() as RenderBox?;
@@ -58,8 +55,6 @@ class _CenteredStripState extends State<CenteredStrip> {
   }
 }
 
-/// `FocusableEpisodeChip`: number + name, green check and dimmed when
-/// watched; highlighted (focus / hover): lighter, white border, full opacity.
 class EpisodeChip extends StatelessWidget {
   final String number;
   final String name;
@@ -122,7 +117,6 @@ class EpisodeChip extends StatelessWidget {
   }
 }
 
-/// Tap-to-dismiss, pinch-to-zoom poster (`FullScreenImageView`).
 class FullScreenImage extends StatelessWidget {
   final String url;
   const FullScreenImage({super.key, required this.url});

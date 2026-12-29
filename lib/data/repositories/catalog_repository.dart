@@ -5,7 +5,6 @@ import '../../domain/models.dart';
 import '../network/html_client.dart';
 import '../parsers/site_parser.dart';
 
-/// Home page, paginated catalogues and search.
 class CatalogRepository {
   CatalogRepository(this._client);
   final HtmlClient _client;
@@ -15,7 +14,6 @@ class CatalogRepository {
   Future<List<MovieItem>> listing(ListingSource source, int page) async =>
       SiteParser.listing(await _client.get(pageUrl(source, page)));
 
-  /// The site's `/filter` page (genre / country / year / sort) for movies or shows.
   Future<List<MovieItem>> filtered(FilterOptions filters, {required bool movies, required int page}) async {
     final uri = Uri.parse('${SiteDomain.baseUrl}/filter').replace(
       queryParameters: {

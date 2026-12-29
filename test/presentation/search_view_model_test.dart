@@ -22,9 +22,12 @@ void main() {
   });
 
   test('submit saves the query; shorter prefixes are replaced', () async {
-    final c = await makeContainer(catalog: FakeCatalog(), prefs: {
-      'search.history': ['aven', 'dune'],
-    });
+    final c = await makeContainer(
+      catalog: FakeCatalog(),
+      prefs: {
+        'search.history': ['aven', 'dune'],
+      },
+    );
     c.listen(searchViewModelProvider, (_, _) {});
     c.read(searchViewModelProvider.notifier).submit('avengers');
     await settle();

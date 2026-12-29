@@ -7,13 +7,12 @@ import 'package:one_hd_movies/domain/models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 MovieItem movie(String id, {MediaType type = MediaType.movie}) => MovieItem(
-      name: 'Title $id',
-      thumbnail: '',
-      link: 'https://1hd.one/${type == MediaType.movie ? 'movie' : 'series'}/$id/',
-      type: type,
-    );
+  name: 'Title $id',
+  thumbnail: '',
+  link: 'https://1hd.one/${type == MediaType.movie ? 'movie' : 'series'}/$id/',
+  type: type,
+);
 
-/// In-memory catalogue: answers from maps, can be told to fail.
 class FakeCatalog implements CatalogRepository {
   HomeContent homeContent = const HomeContent(featured: [], sections: []);
   bool failHome = false;
@@ -32,11 +31,9 @@ class FakeCatalog implements CatalogRepository {
   Future<List<MovieItem>> listing(ListingSource source, int page) async {
     if (failing.contains(source)) throw Exception('broken page');
     final p = pages[source] ?? const [];
-    // Like the site: past the end it serves the last page again.
     return p.isEmpty ? const [] : p[(page - 1).clamp(0, p.length - 1)];
   }
 
-  /// Filtered results by (filters, movies?) → pages.
   final Map<(FilterOptions, bool), List<List<MovieItem>>> filteredPages = {};
   final List<(FilterOptions, bool, int)> filteredCalls = [];
 
@@ -57,30 +54,31 @@ class FakeCatalog implements CatalogRepository {
 Future<ProviderContainer> makeContainer({FakeCatalog? catalog, Map<String, Object> prefs = const {}}) async {
   SharedPreferences.setMockInitialValues(prefs);
   final sp = await SharedPreferences.getInstance();
-  return ProviderContainer.test(overrides: [
-    sharedPreferencesProvider.overrideWithValue(sp),
-    if (catalog != null) catalogRepositoryProvider.overrideWithValue(catalog),
-  ]);
+  return ProviderContainer.test(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(sp),
+      if (catalog != null) catalogRepositoryProvider.overrideWithValue(catalog),
+    ],
+  );
 }
 
-/// Lets queued microtasks / repository futures complete.
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 10));
 
 MovieDetails details(String id) => MovieDetails(
-      name: 'Title $id',
-      thumbnail: '',
-      link: 'https://1hd.one/movie/$id/',
-      type: MediaType.movie,
-      description: '',
-      quality: 'HD',
-      duration: '',
-      imdb: '',
-      release: '2026-01-01',
-      genres: const [TagRef('Drama', '/genre/drama')],
-      casts: const [],
-      countries: const [],
-      productions: const [],
-      years: const [],
-      seasons: const [],
-      related: const [],
-    );
+  name: 'Title $id',
+  thumbnail: '',
+  link: 'https://1hd.one/movie/$id/',
+  type: MediaType.movie,
+  description: '',
+  quality: 'HD',
+  duration: '',
+  imdb: '',
+  release: '2026-01-01',
+  genres: const [TagRef('Drama', '/genre/drama')],
+  casts: const [],
+  countries: const [],
+  productions: const [],
+  years: const [],
+  seasons: const [],
+  related: const [],
+);

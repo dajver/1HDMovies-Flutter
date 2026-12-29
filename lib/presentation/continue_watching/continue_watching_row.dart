@@ -8,7 +8,6 @@ import '../common/movie_widgets.dart';
 import '../common/navigation.dart';
 import 'continue_watching_view_model.dart';
 
-/// "Continue Watching" dashboard row (hidden when empty).
 class ContinueWatchingRow extends ConsumerWidget {
   const ContinueWatchingRow({super.key});
 
@@ -56,7 +55,6 @@ class _ContinueWatchingCardState extends ConsumerState<ContinueWatchingCard> {
     MovieItemInProgress m => AppRoutes.watch(context, title: m.title, url: m.id, thumbnail: m.thumbnail),
   };
 
-  /// iOS context menu: Open TV Show / Open Movie, Remove from Continue Watching.
   void _showMenu() => showIosActions(
     context,
     title: item.title,
@@ -81,7 +79,6 @@ class _ContinueWatchingCardState extends ConsumerState<ContinueWatchingCard> {
   @override
   Widget build(BuildContext context) {
     final it = item;
-    // Hold OK on a remote for the same menu as long-press.
     return IosFocusable(
       onTap: _play,
       onLongPress: _showMenu,

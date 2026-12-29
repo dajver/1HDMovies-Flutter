@@ -4,7 +4,6 @@ import 'package:html/parser.dart' as html_parser;
 
 import '../../domain/dub.dart';
 
-/// One episode's stream in a UAFLIX series playlist.
 class DubEpisodeStream {
   final String dub;
   final int season;
@@ -13,14 +12,9 @@ class DubEpisodeStream {
   const DubEpisodeStream({required this.dub, required this.season, required this.episode, required this.url});
 }
 
-/// Pure parsing for the Ukrainian-dub lookup (port of iOS
-/// `UkrainianDubRepository` / `WatchPageInfo`). If dubs stop appearing,
-/// re-check UAFLIX markup: `a.sres-wrap` + `h2`, `iframe[src*=/vod/|/serial/]`,
-/// and the embed's `file:` value.
 abstract final class UaflixParser {
   static const referer = 'https://uafix.net/';
 
-  /// `<title>1HD | Watch Inception (2010) Online free on 1HD</title>` + the URL.
   static WatchPageInfo? watchPageInfo(String html, String url) {
     final rawTitle = html_parser.parse(html).querySelector('title')?.text ?? '';
     String title;
@@ -45,8 +39,6 @@ abstract final class UaflixParser {
     );
   }
 
-  /// Lowercased letters/digits separated by single spaces
-  /// ("Ocean's Eleven" → "oceans eleven", "Fast & Furious" → "fast and furious").
   static String normalize(String s) {
     final folded = _stripDiacritics(s.replaceAll('&', ' and ').toLowerCase());
     final out = StringBuffer();
@@ -56,7 +48,7 @@ abstract final class UaflixParser {
         out.write(ch);
       } else if (RegExp(r'[\s\-:,./]').hasMatch(ch)) {
         out.write(' ');
-      } // apostrophes and other punctuation are dropped
+      }
     }
     return out.toString().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).join(' ');
   }
@@ -98,8 +90,6 @@ abstract final class UaflixParser {
 
   static String _stripDiacritics(String s) => s.split('').map((c) => _diacritics[c] ?? c).join();
 
-  /// Search results whose "Українська назва / English Title" heading has a part
-  /// that matches [wanted] exactly (the site's search itself is fuzzy).
   static List<String> searchCandidates(String html, String wanted) => [
     for (final a in html_parser.parse(html).querySelectorAll('a.sres-wrap'))
       if ((a.attributes['href'] ?? '').isNotEmpty &&
@@ -107,8 +97,6 @@ abstract final class UaflixParser {
         a.attributes['href']!,
   ];
 
-  /// The details page states the year in its meta tags ("Початок (фільм 2010)").
-  /// Unknown on either side → accept.
   static bool yearMatches(String page, int? year) {
     if (year == null) return true;
     final doc = html_parser.parse(page);
@@ -122,7 +110,6 @@ abstract final class UaflixParser {
     return years.any((y) => (y - year).abs() <= 1);
   }
 
-  /// The player iframe: `/vod/<id>` (a movie) or `/serial/<id>` (a show).
   static String? embedUrl(String page) {
     for (final f in html_parser.parse(page).querySelectorAll('iframe[src]')) {
       final src = f.attributes['src']!;
@@ -131,14 +118,10 @@ abstract final class UaflixParser {
     return null;
   }
 
-  /// Newer shows have no season playlist: each episode is its own page
-  /// (`<show>/season-01-episode-02/`) with ordinary `/vod/` players.
   static bool hasEpisodePages(String showPage) => _episodeLink.hasMatch(showPage);
 
   static final _episodeLink = RegExp(r'''href=["'][^"']*/season-\d+-episode-\d+/?["']''');
 
-  /// That episode's page: the show page's own link when there is one, else the
-  /// site's usual `season-SS-episode-EE/` path under [showUrl].
   static String episodePageUrl(String showPage, String showUrl, int season, int episode) {
     final link = RegExp('href=["\']([^"\']*/season-0*$season-episode-0*$episode/?)["\']')
         .firstMatch(showPage)
@@ -149,9 +132,6 @@ abstract final class UaflixParser {
     return '${base}season-${two(season)}-episode-${two(episode)}/';
   }
 
-  /// The `/vod/` players of a page, minus subtitle-only ones: player tabs
-  /// («Плеєр 1», «Плеєр 2 (субтитри)») pair up with the `.tabs-b` boxes in
-  /// order.
   static List<String> dubEmbeds(String page) {
     final doc = html_parser.parse(page);
     final labels = doc.querySelectorAll('.tabs-sel .tabs-link').map((e) => e.text).toList();
@@ -172,14 +152,12 @@ abstract final class UaflixParser {
     return out;
   }
 
-  /// The player config's `file:` value — a URL (movies) or a JSON playlist (series).
   static String? fileValue(String html) {
     final m = RegExp(r'''file\s*:\s*(['"])''').firstMatch(html);
     if (m == null) return null;
     final quote = m.group(1)!;
     final rest = html.substring(m.end);
     if (rest.startsWith('[')) {
-      // Ukrainian titles contain apostrophes — the JSON ends at "]'" / ']"'.
       final end = rest.indexOf(']$quote');
       return end < 0 ? null : rest.substring(0, end + 1);
     }
@@ -187,11 +165,9 @@ abstract final class UaflixParser {
     return end < 0 ? null : rest.substring(0, end);
   }
 
-  /// A bare URL, or the "[1080p]url,[720p]url" multi-quality form.
   static String? streamUrl(String file) =>
       RegExp(r'''https?://[^\s,\[\]"']+\.m3u8[^\s,\[\]"']*''').firstMatch(file)?.group(0);
 
-  /// [referer] is the embed host's (sent with the stream requests).
   static List<DubSource> parseMovie(String file, {String referer = referer}) {
     if (file.startsWith('[')) {
       return [
@@ -204,12 +180,8 @@ abstract final class UaflixParser {
     return url == null ? const [] : [DubSource(name: displayName(''), streamUrl: url, referer: referer)];
   }
 
-  /// A "Субтитри" folder is the original audio with Ukrainian subtitles — not a dub.
   static bool isSubtitlesOnly(String dub) => RegExp(r'субтитр', caseSensitive: false).hasMatch(dub);
 
-  /// `dub → Сезон N → Серія N → .m3u8` (UAFLIX) or `N сезон → dub → N серія`
-  /// (hdvbua); the season folder is optional (→ 1). Subtitle-only folders are
-  /// skipped.
   static List<DubEpisodeStream> parsePlaylist(String file) {
     if (!file.startsWith('[')) return const [];
     final result = <DubEpisodeStream>[];
@@ -235,7 +207,6 @@ abstract final class UaflixParser {
     return result;
   }
 
-  /// Flattens `[{title, folder: [...]}, {title, file}]` into (title path, stream URL).
   static List<(List<String>, String)> _leaves(String json) {
     final out = <(List<String>, String)>[];
     void walk(List nodes, List<String> path) {

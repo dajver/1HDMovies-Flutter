@@ -10,11 +10,10 @@ import 'fakes.dart';
 void main() {
   test('decoding is tolerant: missing / unknown / out-of-range fields fall back individually', () {
     final s = SubtitleStyle.fromJson({
-      'fontSize': 99, // clamped
+      'fontSize': 99,
       'design': 'serif',
-      'textColor': 'magenta', // unknown → default
+      'textColor': 'magenta',
       'backgroundOpacity': 0.25,
-      // everything else missing → defaults
     });
     expect(s.fontSize, SubtitleStyle.fontSizeMax);
     expect(s.font, SubtitleFont.serif);

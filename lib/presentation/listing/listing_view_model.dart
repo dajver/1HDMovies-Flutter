@@ -22,7 +22,6 @@ class ListingState {
     this.filters = const FilterOptions(),
   });
 
-  /// Loaded everything and got nothing (e.g. a filter combination with no titles).
   bool get isEmptyResult => items.isEmpty && !loading && !hasMore && error == null;
 
   ListingState copyWith({List<MovieItem>? items, int? page, bool? loading, bool? hasMore, String? Function()? error}) =>
@@ -36,7 +35,6 @@ class ListingState {
       );
 }
 
-/// Infinite pagination over one [ListingSource] (`AllMoviesViewModel` etc.).
 class ListingViewModel extends Notifier<ListingState> {
   ListingViewModel(this.source);
   final ListingSource source;
@@ -47,10 +45,8 @@ class ListingViewModel extends Notifier<ListingState> {
     return const ListingState();
   }
 
-  /// Filters exist for the two full catalogues (like iOS All Movies / All TV Shows).
   bool get supportsFilters => source.kind == ListingKind.movies || source.kind == ListingKind.tvShows;
 
-  /// Applies new filters and restarts pagination from page 1.
   void setFilters(FilterOptions filters) {
     if (filters == state.filters) return;
     _generation++;
@@ -58,7 +54,6 @@ class ListingViewModel extends Notifier<ListingState> {
     loadMore();
   }
 
-  /// Bumped on every filter change so a slow page from the old filters is dropped.
   int _generation = 0;
 
   Future<void> loadMore() async {
@@ -78,7 +73,6 @@ class ListingViewModel extends Notifier<ListingState> {
       state = state.copyWith(
         items: [...state.items, ...fresh],
         page: state.page + 1,
-        // The site serves the last page again past the end — stop when nothing new.
         hasMore: fresh.isNotEmpty,
         loading: false,
       );
@@ -90,7 +84,6 @@ class ListingViewModel extends Notifier<ListingState> {
   }
 }
 
-/// One paginator per listing, discarded when its screen closes.
 final listingViewModelProvider = NotifierProvider.autoDispose.family<ListingViewModel, ListingState, ListingSource>(
   ListingViewModel.new,
 );

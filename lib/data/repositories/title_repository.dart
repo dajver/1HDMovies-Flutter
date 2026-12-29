@@ -3,7 +3,6 @@ import '../../domain/models.dart';
 import '../network/html_client.dart';
 import '../parsers/site_parser.dart';
 
-/// Movie / TV show details, including every season's episode list.
 class TitleRepository {
   TitleRepository(this._client);
   final HtmlClient _client;
@@ -22,7 +21,6 @@ class TitleRepository {
     return SiteParser.details(html, link: link, seasons: seasons);
   }
 
-  /// A failing season shows as empty rather than failing the whole page.
   Future<List<Episode>> _episodes(String seasonId) async {
     try {
       return SiteParser.episodes(await _client.get('${SiteDomain.baseUrl}/ajax/ajax.php?episode=$seasonId'));

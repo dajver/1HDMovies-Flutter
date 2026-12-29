@@ -4,7 +4,6 @@ import '../sync/sync_collection.dart';
 import '../sync/synced_store.dart';
 import 'cloud_sync_repository.dart';
 
-/// Per-episode watched marks (`watchedEpisodes` on the native apps).
 class WatchedRepository {
   WatchedRepository(SharedPreferences prefs, this._cloud) : store = SyncedStore(prefs, 'watchedEpisodes') {
     _migrateLegacy(prefs);
@@ -13,12 +12,10 @@ class WatchedRepository {
   final CloudSyncRepository _cloud;
   final SyncedStore store;
 
-  /// Same rule as the iOS app.
   static const threshold = Duration(minutes: 5);
 
   Set<String> load() => store.records.keys.toSet();
 
-  /// When each episode was marked watched (orders Continue Watching).
   Map<String, DateTime> watchedDates() => store.records.map((k, r) => MapEntry(k, r.date));
 
   Future<void> markWatched(String link) async {
@@ -35,7 +32,6 @@ class WatchedRepository {
     _cloud.softDelete(SyncCollection.watchedEpisodes, link, at);
   }
 
-  /// Earlier builds stored a plain string list under `watchedEpisodes`.
   void _migrateLegacy(SharedPreferences prefs) {
     final legacy = prefs.getStringList('watchedEpisodes');
     if (legacy == null) return;

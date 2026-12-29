@@ -7,7 +7,6 @@ import '../common/focusable.dart';
 import '../common/ios_style.dart';
 import '../common/movie_widgets.dart';
 
-/// Paged backdrop carousel (`MostPopularCarouselView`) with dots underneath.
 class FeaturedCarousel extends StatefulWidget {
   final List<FeaturedItem> items;
   final void Function(FeaturedItem) onTap;
@@ -21,9 +20,6 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> {
   final _controller = PageController();
   int _index = 0;
 
-  /// Remote / keyboard: the carousel is one focus stop — ← / → flip slides,
-  /// OK plays the current one, ↑ / ↓ leave it. It takes the dashboard's
-  /// first focus.
   bool _focused = false;
 
   @override
@@ -90,7 +86,6 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> {
                   itemBuilder: (context, i) =>
                       _slide(widget.items[i], regular, highlighted: _highlighted && i == _index),
                 ),
-                // Desktop has no swipe — add arrows on wide layouts.
                 if (regular) ...[
                   if (_index > 0) _arrow(CupertinoIcons.chevron_left, Alignment.centerLeft, () => _go(-1)),
                   if (_index < widget.items.length - 1)

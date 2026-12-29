@@ -12,8 +12,6 @@ import '../notifications/notifications_view_model.dart';
 import 'dashboard_view_model.dart';
 import 'featured_carousel.dart';
 
-/// The dashboard (`DashboardView`). UI only — data comes from
-/// [dashboardViewModelProvider].
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
@@ -86,7 +84,6 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-  /// `LazyVStack(spacing: 16)` — skips empty rows so gaps don't stack up.
   List<Widget> _spaced(List<Widget> children) {
     final visible = children.where((w) => !(w is MovieRow && w.movies.isEmpty)).toList();
     return [
@@ -95,7 +92,6 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
-/// Bell with the unread-count badge (iOS dashboard toolbar).
 class _BellButton extends StatelessWidget {
   final int unread;
   const _BellButton({required this.unread});

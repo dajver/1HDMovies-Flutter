@@ -7,13 +7,11 @@ import '../common/library_notifiers.dart';
 import '../common/movie_widgets.dart';
 import '../common/navigation.dart';
 
-/// `FavoriteView`. Rebuilds whenever [favoritesProvider] changes.
 class FavoritesScreen extends ConsumerWidget {
   const FavoritesScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Show-level watched titles live in the Watched screen (iOS behaviour).
     final items = ref.watch(activeFavoritesProvider);
     return Scaffold(
       appBar: iosNavBar(

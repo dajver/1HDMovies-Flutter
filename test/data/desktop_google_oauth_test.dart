@@ -6,7 +6,6 @@ import 'package:one_hd_movies/data/repositories/desktop_google_oauth.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
-/// Stands in for the browser: records the URL the app opens.
 class _FakeLauncher extends UrlLauncherPlatform {
   final opened = Completer<Uri>();
 
@@ -38,11 +37,9 @@ void main() {
     final port = int.parse(url.queryParameters['port']!);
     final state = url.queryParameters['state']!;
 
-    // The callback page is served to the browser.
     final page = await (await HttpClient().get('127.0.0.1', port, '/callback')).close();
     expect(page.statusCode, 200);
 
-    // A wrong nonce is rejected and the app keeps waiting.
     expect((await post(port, 'state=nope&id_token=evil')).statusCode, 400);
 
     final ok = await post(port, 'state=$state&id_token=ID&access_token=AT');

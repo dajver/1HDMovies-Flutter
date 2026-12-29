@@ -3,19 +3,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'focusable.dart';
 
-/// Visual tokens mirroring the SwiftUI iOS app (dark appearance).
 class Ios {
-  // System colors (dark mode).
   static const red = Color(0xFFFF453A);
   static const blue = Color(0xFF0A84FF);
   static const green = Color(0xFF30D158);
   static const gray = Color(0xFF8E8E93);
   static const glass = Color(0xFF1C1C1E);
 
-  /// SwiftUI `Color.gray.opacity(x)`.
   static Color grayA(double opacity) => gray.withValues(alpha: opacity);
 
-  // Dynamic Type sizes (Large, the default) with SF Pro's tracking.
   static const title = TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: 0.36, color: Colors.white);
   static const title2 = TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: -0.26, color: Colors.white);
   static const title3 = TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.45, color: Colors.white);
@@ -30,25 +26,18 @@ class Ios {
   static const caption = TextStyle(fontSize: 12, letterSpacing: 0, color: Colors.white);
   static const caption2 = TextStyle(fontSize: 11, letterSpacing: 0.06, color: Colors.white);
 
-  /// iPad / Mac / wide desktop window ≈ SwiftUI's `.regular` size class.
   static bool isRegular(BuildContext context) => MediaQuery.sizeOf(context).width >= 700;
 
   static double cardWidth(BuildContext c) => isRegular(c) ? 180 : 140;
   static double cardHeight(BuildContext c) => isRegular(c) ? 260 : 200;
 
-  /// Poster grids (Favorites, Search, catalogues) use fixed-size cards so they
-  /// don't stretch when the window resizes — the column count adapts instead.
-  /// Wide: same size as dashboard cards. Narrow: fits 3 columns on a phone.
   static double gridCardWidth(BuildContext c) => isRegular(c) ? 180 : 112;
   static double gridCardHeight(BuildContext c) => isRegular(c) ? 260 : 160;
   static double gridSpacing(BuildContext c) => isRegular(c) ? 16 : 12;
 
-  /// Room under a poster for the 4pt gap + two caption lines + one caption2
-  /// line, scaled with the user's text size (Dynamic Type / font scale).
   static double cardTextHeight(BuildContext c) => MediaQuery.textScalerOf(c).scale(56) + 4;
 }
 
-/// One entry of an iOS context menu / action sheet.
 class IosAction {
   final String label;
   final VoidCallback onTap;
@@ -56,10 +45,6 @@ class IosAction {
   const IosAction(this.label, this.onTap, {this.destructive = false});
 }
 
-/// iOS `contextMenu` stand-in: an action sheet (long-press on touch,
-/// right-click on desktop, hold OK on a TV remote). Built from focusable rows
-/// so it works with a remote; looks like `CupertinoActionSheet`. Normal
-/// actions are white, destructive ones red.
 void showIosActions(BuildContext context, {String? title, required List<IosAction> actions}) {
   showCupertinoModalPopup<void>(
     context: context,
@@ -149,8 +134,6 @@ void showIosActions(BuildContext context, {String? title, required List<IosActio
   );
 }
 
-/// SwiftUI `Menu` / `.menu` Picker: a dropdown anchored under [anchor] with a
-/// checkmark on the selected entry. Returns the picked value, or null.
 Future<T?> showIosPicker<T>(BuildContext anchor, {required List<(T, String)> options, required T? selected}) {
   final box = anchor.findRenderObject()! as RenderBox;
   final overlay = Overlay.of(anchor).context.findRenderObject()! as RenderBox;
@@ -177,7 +160,6 @@ Future<T?> showIosPicker<T>(BuildContext anchor, {required List<(T, String)> opt
   );
 }
 
-/// "now", "5 min. ago", "3 hr. ago", "yesterday", "4 days ago".
 String relativeTime(DateTime t) {
   final d = DateTime.now().difference(t);
   if (d.inMinutes < 1) return 'now';
@@ -187,7 +169,6 @@ String relativeTime(DateTime t) {
   return '${d.inDays} days ago';
 }
 
-/// SwiftUI `ProgressView()`.
 class Spinner extends StatelessWidget {
   final double radius;
   const Spinner({super.key, this.radius = 12});
@@ -196,12 +177,9 @@ class Spinner extends StatelessWidget {
   Widget build(BuildContext context) => CupertinoActivityIndicator(radius: radius, color: Colors.white70);
 }
 
-/// Pushes with the iOS slide transition (and swipe-back) on every platform.
 Future<T?> pushIos<T>(BuildContext context, Widget page) =>
     Navigator.of(context).push<T>(CupertinoPageRoute(builder: (_) => page));
 
-/// Inline navigation bar: centered title, round "glass" back button and the
-/// trailing toolbar items grouped in a glass capsule (iOS 26 style).
 PreferredSizeWidget iosNavBar(BuildContext context, {String title = '', List<Widget> actions = const []}) {
   final canPop = Navigator.of(context).canPop();
   return AppBar(
@@ -278,7 +256,6 @@ class GlassPill extends StatelessWidget {
   }
 }
 
-/// Icon inside a [GlassPill].
 class BarIcon extends StatelessWidget {
   final IconData icon;
   final Color color;
@@ -303,7 +280,6 @@ class BarIcon extends StatelessWidget {
   }
 }
 
-/// Section header ("Movies" … "See All").
 class SectionHeader extends StatelessWidget {
   final String title;
   final VoidCallback? onSeeAll;
@@ -335,8 +311,6 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// Rounded chip used for seasons (`FocusableChip`): red when selected;
-/// highlighted (focus / hover): lighter gray + white border.
 class SeasonChip extends StatelessWidget {
   final String text;
   final bool selected;

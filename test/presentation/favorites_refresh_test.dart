@@ -10,27 +10,29 @@ const showLink = 'https://1hd.one/series/x/';
 String ep(int e) => 'https://1hd.one/series/x/1-$e/';
 
 MovieDetails showWith(int episodes, {String name = 'Show', String thumbnail = 'old.jpg'}) => MovieDetails(
-      name: name,
-      thumbnail: thumbnail,
-      link: showLink,
-      type: MediaType.tvShow,
-      description: '',
-      quality: '',
-      duration: '',
-      imdb: '',
-      release: '',
-      genres: const [],
-      casts: const [],
-      countries: const [],
-      productions: const [],
-      years: const [],
-      seasons: [
-        Season(id: 's1', title: 'Season 1', episodes: [
-          for (var e = 1; e <= episodes; e++) Episode(number: 'Episode $e', name: '', link: ep(e)),
-        ]),
-      ],
-      related: const [],
-    );
+  name: name,
+  thumbnail: thumbnail,
+  link: showLink,
+  type: MediaType.tvShow,
+  description: '',
+  quality: '',
+  duration: '',
+  imdb: '',
+  release: '',
+  genres: const [],
+  casts: const [],
+  countries: const [],
+  productions: const [],
+  years: const [],
+  seasons: [
+    Season(
+      id: 's1',
+      title: 'Season 1',
+      episodes: [for (var e = 1; e <= episodes; e++) Episode(number: 'Episode $e', name: '', link: ep(e))],
+    ),
+  ],
+  related: const [],
+);
 
 void main() {
   test('updates name / poster / episodes in place, keeping the record date', () async {

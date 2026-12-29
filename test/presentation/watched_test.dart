@@ -21,7 +21,6 @@ void main() {
 
     await c.read(watchedShowsProvider.notifier).toggle(d.link);
     expect(c.read(activeFavoritesProvider), hasLength(1));
-    // Un-watching leaves a tombstone so the removal syncs to other devices.
     expect(c.read(watchedShowsRepositoryProvider).store.tombstones.keys, [d.link]);
   });
 
@@ -33,8 +32,11 @@ void main() {
 
     await watched.markAll([ep(1), ep(2), ep(3)]);
     expect(c.read(watchedProvider), {ep(1), ep(2), ep(3)});
-    expect(c.read(watchedRepositoryProvider).watchedDates()[ep(1)], firstMarkedAt,
-        reason: 'already-watched episode keeps its original date');
+    expect(
+      c.read(watchedRepositoryProvider).watchedDates()[ep(1)],
+      firstMarkedAt,
+      reason: 'already-watched episode keeps its original date',
+    );
 
     await watched.unmarkAll([ep(2), ep(3), ep(4)]);
     expect(c.read(watchedProvider), {ep(1)});

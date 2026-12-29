@@ -5,7 +5,6 @@ import 'focusable.dart';
 import 'ios_style.dart';
 import 'navigation.dart';
 
-/// SwiftUI `AsyncImage`: spinner while loading, gray box on failure.
 class NetImage extends StatelessWidget {
   final String url;
   final BoxFit fit;
@@ -29,9 +28,6 @@ class NetImage extends StatelessWidget {
   }
 }
 
-/// Poster card (`MovieCardView` / `FocusableMovieCard`): 8pt corners, red
-/// quality badge, two-line caption title and gray year / "SS 2 / EPS 8" line.
-/// Highlighted (remote focus or hover): 3pt white border + brighter image.
 class MovieCard extends StatelessWidget {
   final MovieItem movie;
   final double? width;
@@ -96,8 +92,6 @@ class MovieCard extends StatelessWidget {
   }
 }
 
-/// The poster's rounded frame with the iOS highlight: a 3pt white border and
-/// the image ~15% brighter (`.brightness(0.15)`), animated over 0.2 s.
 class PosterFrame extends StatelessWidget {
   final bool highlighted;
   final double height;
@@ -151,7 +145,6 @@ class QualityBadge extends StatelessWidget {
   }
 }
 
-/// Header + horizontally scrolling cards (dashboard `movieRow`).
 class MovieRow extends StatelessWidget {
   final String title;
   final List<MovieItem> movies;
@@ -184,14 +177,12 @@ class MovieRow extends StatelessWidget {
   }
 }
 
-/// 3-column (6 on wide screens) poster grid used by listings, search, favorites.
 class PosterGrid extends StatelessWidget {
   final List<MovieItem> movies;
   final ScrollController? controller;
   final Widget? footer;
   final void Function(MovieItem)? onOpen;
 
-  /// Remote / keyboard: start with the first card focused.
   final bool autofocusFirst;
   const PosterGrid({
     super.key,
@@ -209,8 +200,6 @@ class PosterGrid extends StatelessWidget {
     final gap = Ios.gridSpacing(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        // As many fixed-width columns as fit; the leftover goes to the right edge
-        // so cards keep their size (and left alignment) while the window resizes.
         const side = 16.0;
         final columns = ((constraints.maxWidth - 2 * side + gap) / (w + gap)).floor().clamp(1, 100);
         final rightPad = constraints.maxWidth - side - (columns * w + (columns - 1) * gap);

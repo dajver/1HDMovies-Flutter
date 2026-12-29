@@ -9,8 +9,6 @@ import '../common/ios_style.dart';
 import '../common/subtitle_text.dart';
 import 'subtitle_settings_view_model.dart';
 
-/// `SubtitleSettingsView`: size, font, colours, background and position with a
-/// live preview. Applies to the next player that opens.
 class SubtitleSettingsScreen extends ConsumerWidget {
   const SubtitleSettingsScreen({super.key});
 
@@ -129,7 +127,6 @@ class SubtitleSettingsScreen extends ConsumerWidget {
   }
 }
 
-/// A dark "video frame" with a sample cue, drawn with the player's style.
 class _Preview extends StatelessWidget {
   final SubtitleStyle style;
   const _Preview({required this.style});
@@ -155,7 +152,6 @@ class _Preview extends StatelessWidget {
           Positioned(
             left: 8,
             right: 8,
-            // The player offset is on a full-screen video; scale it to the preview.
             bottom: (style.bottomOffset * 0.35).clamp(8, 200),
             child: Text(
               ' The quick brown fox \n jumps over the lazy dog ',
@@ -221,7 +217,6 @@ class _SliderRow extends StatelessWidget {
             ),
           ],
         ),
-        // iOS-looking, but focusable: a remote's ← / → adjusts it.
         SliderTheme(
           data: SliderThemeData(
             trackHeight: 4,
@@ -240,7 +235,6 @@ class _SliderRow extends StatelessWidget {
   );
 }
 
-/// SwiftUI `.menu` Picker row: title + current value with ↕ chevrons.
 class _PickerRow<T> extends StatelessWidget {
   final String title;
   final T value;

@@ -3,9 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 
-/// App-wide user library state. Screens `ref.watch` these and rebuild on change;
-/// the notifiers persist through their repositories.
-
 class FavoritesNotifier extends Notifier<List<MovieItem>> {
   @override
   List<MovieItem> build() => ref.watch(favoritesRepositoryProvider).load();
@@ -22,19 +19,15 @@ class FavoritesNotifier extends Notifier<List<MovieItem>> {
     state = repo.load();
   }
 
-  /// Updates a favorite's stored name / poster / episodes from a freshly
-  /// loaded page (no-op if it isn't a favorite or nothing changed).
   Future<void> refreshIfNeeded(MovieDetails details) async {
     if (await ref.read(favoritesRepositoryProvider).refreshIfNeeded(details)) reload();
   }
 
-  /// Re-read after a sync changed the store underneath.
   void reload() => state = ref.read(favoritesRepositoryProvider).load();
 }
 
 final favoritesProvider = NotifierProvider<FavoritesNotifier, List<MovieItem>>(FavoritesNotifier.new);
 
-/// `ref.watch(isFavoriteProvider(link))` rebuilds only when that title flips.
 final isFavoriteProvider = Provider.family<bool, String>(
   (ref, link) => ref.watch(favoritesProvider).any((m) => m.link == link),
 );
@@ -47,7 +40,6 @@ class WatchedNotifier extends Notifier<Set<String>> {
 
   Future<void> unmarkWatched(String link) => unmarkAll([link]);
 
-  /// Only touches links that need changing (iOS "Mark season as watched").
   Future<void> markAll(Iterable<String> links) async {
     final todo = links.where((l) => !state.contains(l)).toList();
     if (todo.isEmpty) return;
@@ -73,7 +65,6 @@ class WatchedNotifier extends Notifier<Set<String>> {
 
 final watchedProvider = NotifierProvider<WatchedNotifier, Set<String>>(WatchedNotifier.new);
 
-/// Show-level "watched" (whole show done).
 class WatchedShowsNotifier extends Notifier<Set<String>> {
   @override
   Set<String> build() => ref.watch(watchedShowsRepositoryProvider).load();
@@ -95,8 +86,6 @@ class WatchedShowsNotifier extends Notifier<Set<String>> {
 
 final watchedShowsProvider = NotifierProvider<WatchedShowsNotifier, Set<String>>(WatchedShowsNotifier.new);
 
-/// Recent searches (max 20, newest first). Saving drops shorter prefixes of the
-/// query ("aven" → "avengers").
 class SearchHistoryNotifier extends Notifier<List<String>> {
   static const maxItems = 20;
 
@@ -126,18 +115,15 @@ class SearchHistoryNotifier extends Notifier<List<String>> {
 
 final searchHistoryProvider = NotifierProvider<SearchHistoryNotifier, List<String>>(SearchHistoryNotifier.new);
 
-/// `ref.watch(isShowWatchedProvider(link))` rebuilds only when that show flips.
 final isShowWatchedProvider = Provider.family<bool, String>(
   (ref, link) => ref.watch(watchedShowsProvider).contains(link),
 );
 
-/// Favorites screen: favorites not marked show-level watched (those live in Watched).
 final activeFavoritesProvider = Provider<List<MovieItem>>((ref) {
   final watched = ref.watch(watchedShowsProvider);
   return ref.watch(favoritesProvider).where((m) => !watched.contains(m.link)).toList();
 });
 
-/// Watched screen: favorites marked show-level watched.
 final watchedFavoritesProvider = Provider<List<MovieItem>>((ref) {
   final watched = ref.watch(watchedShowsProvider);
   return ref.watch(favoritesProvider).where((m) => watched.contains(m.link)).toList();

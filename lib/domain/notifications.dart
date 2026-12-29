@@ -1,5 +1,3 @@
-/// Episode links known for a favorited show at the last check — new episodes
-/// are the ones missing from here (iOS `ShowEpisodeSnapshot`).
 class EpisodeSnapshot {
   final String showLink;
   final List<String> knownEpisodeLinks;
@@ -19,13 +17,11 @@ class EpisodeSnapshot {
   );
 }
 
-/// One "new episodes" notification per favorited show (iOS `ShowNotification`).
 class ShowNotification {
   final String showLink;
   final String showName;
   final String showThumbnail;
 
-  /// New episodes since the user last read it.
   final int newEpisodeCount;
   final String latestEpisodeNumber;
   final String latestEpisodeName;

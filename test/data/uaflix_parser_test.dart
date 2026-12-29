@@ -5,12 +5,16 @@ void main() {
   group('watch page info (1hd <title> + URL)', () {
     test('movie with year', () {
       final i = UaflixParser.watchPageInfo(
-          '<title>1HD | Watch Inception (2010) Online free on 1HD</title>', 'https://1hd.one/movie/inception-1/')!;
+        '<title>1HD | Watch Inception (2010) Online free on 1HD</title>',
+        'https://1hd.one/movie/inception-1/',
+      )!;
       expect((i.title, i.year, i.isEpisode), ('Inception', 2010, false));
     });
     test('episode: season / episode from the URL', () {
       final i = UaflixParser.watchPageInfo(
-          "<title>1HD | Watch Where's Wanda? (2024) Online free on 1HD</title>", 'https://1hd.one/series/x-1/2-5/')!;
+        "<title>1HD | Watch Where's Wanda? (2024) Online free on 1HD</title>",
+        'https://1hd.one/series/x-1/2-5/',
+      )!;
       expect((i.title, i.season, i.episode), ("Where's Wanda?", 2, 5));
     });
     test('unrelated page → null', () {
@@ -29,7 +33,9 @@ void main() {
     const html = '''
       <a class="sres-wrap" href="https://uafix.net/films/x/"><h2>Нерозказане / Untold: Breaking Badly</h2></a>
       <a class="sres-wrap" href="https://uafix.net/serials/bb/"><h2>Пуститися берега / Breaking Bad</h2></a>''';
-    expect(UaflixParser.searchCandidates(html, UaflixParser.normalize('Breaking Bad')), ['https://uafix.net/serials/bb/']);
+    expect(UaflixParser.searchCandidates(html, UaflixParser.normalize('Breaking Bad')), [
+      'https://uafix.net/serials/bb/',
+    ]);
   });
 
   test('year check: ±1 accepted, mismatch rejected, unknown accepted', () {
@@ -42,7 +48,9 @@ void main() {
 
   test('embed + movie file', () {
     expect(UaflixParser.embedUrl('<iframe src="//zetvideo.net/vod/21098"></iframe>'), 'https://zetvideo.net/vod/21098');
-    final file = UaflixParser.fileValue('player({file:"https://zetvideo.net/vid/1/films/x/hls/index.m3u8", poster:"p"})')!;
+    final file = UaflixParser.fileValue(
+      'player({file:"https://zetvideo.net/vid/1/films/x/hls/index.m3u8", poster:"p"})',
+    )!;
     final dubs = UaflixParser.parseMovie(file);
     expect(dubs.single.name, 'Українська');
     expect(dubs.single.streamUrl, 'https://zetvideo.net/vid/1/films/x/hls/index.m3u8');
@@ -62,7 +70,8 @@ void main() {
   });
 
   group('per-episode show pages (newer UAFLIX layout)', () {
-    const show = '<a href="https://uafix.net/serials/jastrub/season-01-episode-01/">1</a>'
+    const show =
+        '<a href="https://uafix.net/serials/jastrub/season-01-episode-01/">1</a>'
         '<a href="/serials/jastrub/season-01-episode-02/">2</a>';
 
     test('detects the layout; episode URL from the link, else built', () {
@@ -74,7 +83,8 @@ void main() {
     });
 
     test('dub players only: the "(субтитри)" tab is skipped', () {
-      const page = '<div class="fplayer tabs-box"><div class="tabs-sel">'
+      const page =
+          '<div class="fplayer tabs-box"><div class="tabs-sel">'
           '<span class="tabs-link">Плеєр 1</span><span class="tabs-link">Плеєр 2 (субтитри)</span></div>'
           '<div class="tabs-b video-box"><iframe src="https://zetvideo.net/vod/60629"></iframe></div>'
           '<div class="tabs-b video-box" style="display: none;"><iframe src="https://ashdi.vip/vod/270689"></iframe></div></div>';

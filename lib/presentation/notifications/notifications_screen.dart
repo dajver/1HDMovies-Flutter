@@ -9,8 +9,6 @@ import '../common/movie_widgets.dart';
 import '../common/navigation.dart';
 import 'notifications_view_model.dart';
 
-/// `NotificationsView`: one row per show with new episodes. Opening the screen
-/// marks everything read; pull down (or the refresh button) checks right away.
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -19,8 +17,6 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 }
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
-  /// Unread when the screen opened — keeps their dots for this visit even
-  /// though they're marked read right away.
   late final Set<String> _unreadOnOpen;
 
   @override

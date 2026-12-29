@@ -17,8 +17,6 @@ import 'player_controls.dart';
 import 'player_view_model.dart';
 import 'stream_detector_js.dart';
 
-/// Full-screen player. Renders [PlayerViewModel]'s state: a loading / server
-/// picker overlay, the hidden stream-detector WebView, or the video.
 class PlayerScreen extends ConsumerStatefulWidget {
   final PlayerArgs args;
   const PlayerScreen({super.key, required this.args});
@@ -49,13 +47,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final s = ref.watch(provider);
     final vm = ref.read(provider.notifier);
     final video = vm.video;
-    // In the PiP window: just the picture — no controls, overlays or detector UI.
     final inPip = ref.watch(inPipProvider).value ?? false;
     if (inPip && video != null) {
       return Scaffold(
         backgroundColor: Colors.black,
-        // Android: this screen *is* the PiP window. iOS / macOS: a native player
-        // is in the PiP window; show AVKit's usual placeholder here.
         body: PipService.isMiniWindow
             ? _MiniPlayer(video: video, state: s, vm: vm)
             : PipService.isHandOff
@@ -104,7 +99,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   }
 }
 
-/// Toolbar buttons shared by the video controls and the loading overlay.
 List<Widget> _episodeButtons(PlayerViewModel vm) => [
   if (vm.isShow) ...[
     IconButton(
@@ -135,10 +129,7 @@ class _VideoView extends StatelessWidget {
           child: Video(
             controller: video,
             controls: NoVideoControls,
-            // PlayerViewModel keeps the screen on (KeepAwakeService); media_kit's
-            // own wakelock would switch it off whenever this view is rebuilt.
             wakelock: false,
-            // Sizes are screen points, like iOS (media_kit would scale by video area).
             subtitleViewConfiguration: SubtitleViewConfiguration(
               style: subtitleTextStyle(vm.subtitleStyle),
               textScaler: TextScaler.noScaling,
@@ -238,9 +229,6 @@ class _LoadingOverlay extends StatelessWidget {
   }
 }
 
-/// Tiny hidden WebView that loads the embed page and reports every URL it
-/// touches to the view model. A new key per attempt → fresh WebView + session,
-/// so a previous episode's cookies/cache can't resolve to its old stream.
 class _StreamDetector extends StatelessWidget {
   final String embedUrl;
   final String referer;
@@ -287,7 +275,6 @@ class _StreamDetector extends StatelessWidget {
       },
       onLoadStop: (c, url) {
         vm.onPageUrl(url?.toString());
-        // Nudge the embed's player so it requests its stream.
         Future.delayed(const Duration(seconds: 2), () {
           if (vm.isDetecting) c.evaluateJavascript(source: autoPlayJs);
         });
@@ -297,14 +284,11 @@ class _StreamDetector extends StatelessWidget {
         vm.onCandidateUrl(request.url.toString());
         return null;
       },
-      // Swallow pop-ups/ads the embed tries to open.
       onCreateWindow: (c, action) async => false,
     );
   }
 }
 
-/// Windows mini player (the app window as an always-on-top PiP): drag the
-/// video to move it; hover for play / pause and restore; double-click restores.
 class _MiniPlayer extends StatefulWidget {
   final VideoController video;
   final PlayerState state;

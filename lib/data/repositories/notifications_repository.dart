@@ -8,8 +8,6 @@ import '../../domain/notifications.dart';
 import '../sync/batched_prefs_writes.dart';
 import 'cloud_sync_repository.dart';
 
-/// Episode snapshots + new-episode notifications (local store; pushes its own
-/// writes to the cloud, like the other library repositories).
 class NotificationsRepository with BatchedPrefsWrites {
   NotificationsRepository(this._prefs, this._cloud) {
     _load();
@@ -29,7 +27,6 @@ class NotificationsRepository with BatchedPrefsWrites {
   EpisodeSnapshot? snapshot(String showLink) => _snapshots[showLink];
   Iterable<EpisodeSnapshot> get snapshots => _snapshots.values;
 
-  /// Newest first.
   List<ShowNotification> notifications() =>
       _notifications.values.toList()..sort((a, b) => b.detectedAt.compareTo(a.detectedAt));
 
@@ -41,8 +38,6 @@ class NotificationsRepository with BatchedPrefsWrites {
     _cloud.uploadSnapshot(s);
   }
 
-  /// One notification per show: while unread the count accumulates; a batch
-  /// after the user has read it starts a fresh count (iOS `upsertNotification`).
   Future<void> addNewEpisodes({
     required String showLink,
     required String showName,
@@ -80,8 +75,6 @@ class NotificationsRepository with BatchedPrefsWrites {
     _cloud.markNotificationsRead(unread);
   }
 
-  /// Re-keys snapshots / notifications after a site-domain move (newer copy
-  /// already under the live host wins). Returns whether anything changed.
   Future<bool> rekey(String Function(String) rewrite) async {
     var changed = false;
     for (final old in _snapshots.keys.toList()) {
@@ -114,8 +107,6 @@ class NotificationsRepository with BatchedPrefsWrites {
     if (changed) await _save();
     return changed;
   }
-
-  // ---- used by the sync engine ----
 
   Future<void> applyRemoteSnapshot(EpisodeSnapshot s) async {
     _snapshots[s.showLink] = s;

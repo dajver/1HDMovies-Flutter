@@ -11,7 +11,6 @@ import '../common/navigation.dart';
 import '../common/sync_controller.dart';
 import 'account_view_model.dart';
 
-/// Settings (`AccountView` on iOS): Google sign-in, Sync Now, sign out.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
@@ -175,7 +174,6 @@ class AccountScreen extends ConsumerWidget {
   }
 }
 
-/// White rounded button (the iOS app's Google button / `.white` Apple style).
 class _SignInButton extends StatelessWidget {
   final bool loading;
   final VoidCallback onTap;

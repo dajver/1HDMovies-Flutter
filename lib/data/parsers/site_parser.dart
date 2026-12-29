@@ -4,23 +4,15 @@ import 'package:html/parser.dart' as html_parser;
 import '../../core/site_domain.dart';
 import '../../domain/models.dart';
 
-/// Pure HTML → model functions. No I/O, so they are tested offline against
-/// small hand-written markup in test/data/site_parser_test.dart.
-///
-/// Selectors mirror the iOS app's repositories. When something renders blank,
-/// fetch the live page with curl (Config.userAgent) and re-check them here.
 class SiteParser {
   const SiteParser._();
 
-  /// Catalogue / search pages: every `div.film-list div.item-film` card.
   static List<MovieItem> listing(String html) =>
       _films(html_parser.parse(html).querySelectorAll('div.film-list div.item-film'));
 
   static HomeContent home(String html) {
     final doc = html_parser.parse(html);
 
-    // Parse each carousel slide as a unit — the swiper duplicates slides for
-    // looping, so de-duplicate by link.
     final featured = <FeaturedItem>[];
     final seen = <String>{};
     for (final slide in doc.querySelectorAll('div.swiper-slide')) {
@@ -49,7 +41,6 @@ class SiteParser {
       );
     }
 
-    // Titled rows: "Latest Movies", "Latest TV Series", "Top Rated", …
     final sections = <(String, List<MovieItem>)>[];
     for (final section in doc.querySelectorAll('section')) {
       final title = section.querySelector('h2.heading-md')?.text.trim() ?? '';
@@ -60,12 +51,8 @@ class SiteParser {
     return HomeContent(featured: featured, sections: sections);
   }
 
-  /// Details page without seasons (those need one AJAX call per season — see
-  /// [seasonIds] / [episodes]).
   static MovieDetails details(String html, {required String link, List<Season> seasons = const []}) {
     final doc = html_parser.parse(html);
-    // The watch page has two `div.detail-elements` (player area first); use the
-    // one holding the title.
     final d =
         doc.querySelectorAll('div.detail-elements').where((e) => e.querySelector('.heading-xl') != null).firstOrNull ??
         doc.querySelector('div.detail-elements');
@@ -104,13 +91,11 @@ class SiteParser {
     );
   }
 
-  /// `(seasonId, "Season 1")` pairs from a TV show page.
   static List<(String, String)> seasonIds(String html) => [
     for (final e in html_parser.parse(html).querySelectorAll('div.is-seasons a.ss-item'))
       (e.attributes['data-id'] ?? '', e.text.trim().replaceAll(RegExp(r'\s+'), ' ')),
   ];
 
-  /// Episode list returned by `/ajax/ajax.php?episode=<seasonId>`.
   static List<Episode> episodes(String html) => [
     for (final a in html_parser.parse(html).querySelectorAll('a.ep-item'))
       Episode(
@@ -120,10 +105,8 @@ class SiteParser {
       ),
   ];
 
-  /// The `const pl_url = '…'` on a watch page (movie details or episode page).
   static String? serverListUrl(String html) => RegExp(r"const pl_url = '([^']+)'").firstMatch(html)?.group(1);
 
-  /// Server dropdown returned by the `pl_url` endpoint.
   static List<ServerOption> servers(String html) {
     final result = <ServerOption>[];
     for (final a in html_parser.parse(html).querySelectorAll('a.sv-item')) {
@@ -136,7 +119,6 @@ class SiteParser {
     return result;
   }
 
-  /// Each `div.item-film` card parsed as a self-contained unit.
   static List<MovieItem> _films(List<Element> cards) {
     final result = <MovieItem>[];
     final seen = <String>{};

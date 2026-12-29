@@ -4,11 +4,6 @@ import 'package:http/http.dart' as http;
 
 import '../../core/site_domain.dart';
 
-/// Fetches HTML with the spoofed desktop UA.
-///
-/// A failure on a *site* URL is treated as a possible domain move: the
-/// candidate TLDs are re-probed once and the request retried against the live
-/// host. Embed / CDN URLs fail through untouched.
 class HtmlClient {
   HtmlClient([http.Client? client]) : _client = client ?? http.Client();
 
