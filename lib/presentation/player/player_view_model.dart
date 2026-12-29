@@ -241,10 +241,22 @@ class PlayerViewModel extends Notifier<PlayerState> {
     // iOS / macOS: the native PiP player ended — continue here from its position.
     final handBack = _pip.handBacks.listen((b) async {
       final p = _player;
-      if (p == null || _leavingPipForEpisode) return;
+      final volume = _warmUpVolume;
+      _warmUpVolume = null;
+      if (p == null || _leavingPipForEpisode) {
+        if (p != null && volume != null) await p.setVolume(volume);
+        return;
+      }
+      // After a warm-up this is a short jump inside what's already buffered.
       await p.seek(b.position);
-      if (b.playing) await p.play();
+      if (volume != null) await p.setVolume(volume);
+      if (b.playing) {
+        await p.play();
+      } else {
+        await p.pause();
+      }
     });
+    _pip.onRestoring = _warmUpForHandBack;
     _pip.isSupported().then((v) {
       if (!ref.mounted || !v) return;
       _pipSupported = true;
@@ -260,6 +272,7 @@ class PlayerViewModel extends Notifier<PlayerState> {
     );
     ref.onDispose(() {
       handBack.cancel();
+      if (_pip.onRestoring == _warmUpForHandBack) _pip.onRestoring = null;
       mediaKeys.cancel();
       _mediaKeys.deactivate();
       _pip.setAutoEnter(false);
@@ -682,13 +695,58 @@ class PlayerViewModel extends Notifier<PlayerState> {
       return;
     }
     final url = _streamUrl;
-    if (url == null) return;
-    final wasPlaying = p.state.playing;
-    await p.pause();
-    final ok = await _pip.enter(
-      source: PipSource(url: url, headers: _streamHeaders, position: at ?? p.state.position, rate: _speed),
-    );
-    if (!ok && wasPlaying) await p.play();
+    // Opening the stream natively takes a few seconds: further clicks would
+    // only restart it, so they're ignored while the button shows a spinner.
+    if (url == null || _pipStarting) return;
+    _setPipStarting(true);
+    try {
+      // This player keeps playing while the native one opens the stream
+      // (pausing first froze the picture meanwhile). The native one starts
+      // muted and jumps to this one's position once PiP shows.
+      final ok = await _pip.enter(
+        source: PipSource(url: url, headers: _streamHeaders, position: at ?? p.state.position, rate: _speed),
+      );
+      if (!ok || _player != p) return;
+      final now = p.state.position;
+      final playing = p.state.playing;
+      await p.pause();
+      await _pip.syncStarted(now, playing: playing);
+    } finally {
+      _setPipStarting(false);
+    }
+  }
+
+  /// iOS / macOS: PiP was asked for and the native player is still opening.
+  bool get pipStarting => _pipStarting;
+  bool _pipStarting = false;
+
+  void _setPipStarting(bool v) {
+    _pipStarting = v;
+    if (ref.mounted) state = state.copyWith(); // the PiP button shows a spinner
+  }
+
+  /// Volume to put back once a PiP hand-back warm-up is over.
+  double? _warmUpVolume;
+
+  /// PiP is about to animate back into the app: get this player — paused since
+  /// PiP started — buffering at the native player's position, muted, so the
+  /// window shows a moving picture right away instead of a frame from when PiP
+  /// began. The native player keeps playing until this returns; the final
+  /// position then comes via `handBacks`.
+  Future<void> _warmUpForHandBack(Duration position) async {
+    final p = _player;
+    if (p == null || _leavingPipForEpisode || _warmUpVolume != null) return;
+    _warmUpVolume = p.state.volume;
+    await p.setVolume(0);
+    await p.seek(position);
+    await p.play();
+    // Ready = no longer buffering and the position has moved past the seek.
+    final deadline = DateTime.now().add(const Duration(seconds: 6));
+    while (DateTime.now().isBefore(deadline) && _player == p) {
+      final s = p.state;
+      if (!s.buffering && s.position > position) break;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
   }
 
   Future<void> _releasePlayer() async {

@@ -16,9 +16,18 @@ class FavoritesScreen extends ConsumerWidget {
     // Show-level watched titles live in the Watched screen (iOS behaviour).
     final items = ref.watch(activeFavoritesProvider);
     return Scaffold(
-      appBar: iosNavBar(context, title: 'Favorites', actions: [
-        BarIcon(icon: CupertinoIcons.eye_fill, color: Ios.green, tooltip: 'Watched', onTap: () => AppRoutes.watched(context)),
-      ]),
+      appBar: iosNavBar(
+        context,
+        title: 'Favorites',
+        actions: [
+          BarIcon(
+            icon: CupertinoIcons.eye_fill,
+            color: Ios.green,
+            tooltip: 'Watched',
+            onTap: () => AppRoutes.watched(context),
+          ),
+        ],
+      ),
       body: items.isEmpty
           ? Center(
               child: Column(

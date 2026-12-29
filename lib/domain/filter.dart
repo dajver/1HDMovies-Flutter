@@ -21,24 +21,28 @@ class FilterOptions {
   bool get isEmpty => genre.isEmpty && country.isEmpty && year.isEmpty && sort == FilterSort.defaultSort;
 
   FilterOptions copyWith({String? genre, String? country, String? year, FilterSort? sort}) => FilterOptions(
-        genre: genre ?? this.genre,
-        country: country ?? this.country,
-        year: year ?? this.year,
-        sort: sort ?? this.sort,
-      );
+    genre: genre ?? this.genre,
+    country: country ?? this.country,
+    year: year ?? this.year,
+    sort: sort ?? this.sort,
+  );
 
   /// `type` is "2" for movies, "1" for TV series (site values).
   Map<String, String> query({required bool movies}) => {
-        'type': movies ? '2' : '1',
-        if (genre.isNotEmpty) 'genre': genre,
-        if (country.isNotEmpty) 'country': country,
-        if (year.isNotEmpty) 'year': year,
-        'sort': sort.value,
-      };
+    'type': movies ? '2' : '1',
+    if (genre.isNotEmpty) 'genre': genre,
+    if (country.isNotEmpty) 'country': country,
+    if (year.isNotEmpty) 'year': year,
+    'sort': sort.value,
+  };
 
   @override
   bool operator ==(Object other) =>
-      other is FilterOptions && other.genre == genre && other.country == country && other.year == year && other.sort == sort;
+      other is FilterOptions &&
+      other.genre == genre &&
+      other.country == country &&
+      other.year == year &&
+      other.sort == sort;
 
   @override
   int get hashCode => Object.hash(genre, country, year, sort);
@@ -46,18 +50,77 @@ class FilterOptions {
 
 abstract final class FilterData {
   static const genres = [
-    'Drama', 'Comedy', 'Thriller', 'Action', 'Romance', 'Horror', 'Crime', 'Documentary', 'Adventure',
-    'Mystery', 'Fantasy', 'Family', 'Science Fiction', 'TV Movie', 'Animation', 'History', 'Music', 'War',
+    'Drama',
+    'Comedy',
+    'Thriller',
+    'Action',
+    'Romance',
+    'Horror',
+    'Crime',
+    'Documentary',
+    'Adventure',
+    'Mystery',
+    'Fantasy',
+    'Family',
+    'Science Fiction',
+    'TV Movie',
+    'Animation',
+    'History',
+    'Music',
+    'War',
     'Western',
   ];
 
   static const countries = [
-    'United States of America', 'United Kingdom', 'France', 'Canada', 'Germany', 'Japan', 'Italy', 'India',
-    'Spain', 'Australia', 'Hong Kong', 'South Korea', 'China', 'Belgium', 'Sweden', 'Mexico', 'Denmark',
-    'Ireland', 'Poland', 'Russia', 'Netherlands', 'Brazil', 'Norway', 'Argentina', 'South Africa', 'Finland',
-    'Switzerland', 'New Zealand', 'Austria', 'Thailand', 'Turkey', 'Hungary', 'Czech Republic', 'Taiwan',
-    'Israel', 'Romania', 'Philippines', 'Portugal', 'Greece', 'Chile', 'Indonesia', 'Iceland', 'Colombia',
-    'Ukraine', 'Singapore', 'Serbia', 'Nigeria', 'Malaysia', 'Iran',
+    'United States of America',
+    'United Kingdom',
+    'France',
+    'Canada',
+    'Germany',
+    'Japan',
+    'Italy',
+    'India',
+    'Spain',
+    'Australia',
+    'Hong Kong',
+    'South Korea',
+    'China',
+    'Belgium',
+    'Sweden',
+    'Mexico',
+    'Denmark',
+    'Ireland',
+    'Poland',
+    'Russia',
+    'Netherlands',
+    'Brazil',
+    'Norway',
+    'Argentina',
+    'South Africa',
+    'Finland',
+    'Switzerland',
+    'New Zealand',
+    'Austria',
+    'Thailand',
+    'Turkey',
+    'Hungary',
+    'Czech Republic',
+    'Taiwan',
+    'Israel',
+    'Romania',
+    'Philippines',
+    'Portugal',
+    'Greece',
+    'Chile',
+    'Indonesia',
+    'Iceland',
+    'Colombia',
+    'Ukraine',
+    'Singapore',
+    'Serbia',
+    'Nigeria',
+    'Malaysia',
+    'Iran',
   ];
 
   /// Current year down to 1970 (iOS hard-codes its start year; this doesn't go stale).

@@ -24,8 +24,15 @@ class ShowItem extends ContinueWatchingItem {
   /// Resuming the target episode (vs. starting it fresh as "next").
   final bool isResume;
 
-  const ShowItem(super.id, super.title, super.thumbnail, super.lastWatchedAt,
-      {required this.episodes, required this.targetIndex, required this.isResume});
+  const ShowItem(
+    super.id,
+    super.title,
+    super.thumbnail,
+    super.lastWatchedAt, {
+    required this.episodes,
+    required this.targetIndex,
+    required this.isResume,
+  });
 
   Episode get episode => episodes[targetIndex];
 
@@ -71,19 +78,23 @@ List<ContinueWatchingItem> buildContinueWatching({
       if (target >= eps.length) continue; // caught up / finished
     }
 
-    result.add(ShowItem(
-      show.link,
-      show.name,
-      show.thumbnail,
-      watchedDates[eps[furthest].link] ?? DateTime.fromMillisecondsSinceEpoch(0),
-      episodes: eps,
-      targetIndex: target,
-      isResume: isResumable(eps[target].link),
-    ));
+    result.add(
+      ShowItem(
+        show.link,
+        show.name,
+        show.thumbnail,
+        watchedDates[eps[furthest].link] ?? DateTime.fromMillisecondsSinceEpoch(0),
+        episodes: eps,
+        targetIndex: target,
+        isResume: isResumable(eps[target].link),
+      ),
+    );
   }
 
   for (final r in inProgressMovies) {
-    result.add(MovieItemInProgress(r.key, (r.data['title'] as String?) ?? '', (r.data['thumbnail'] as String?) ?? '', r.date));
+    result.add(
+      MovieItemInProgress(r.key, (r.data['title'] as String?) ?? '', (r.data['thumbnail'] as String?) ?? '', r.date),
+    );
   }
 
   result.sort((a, b) => b.lastWatchedAt.compareTo(a.lastWatchedAt));
@@ -125,5 +136,6 @@ class ContinueWatchingViewModel extends Notifier<List<ContinueWatchingItem>> {
   }
 }
 
-final continueWatchingProvider =
-    NotifierProvider<ContinueWatchingViewModel, List<ContinueWatchingItem>>(ContinueWatchingViewModel.new);
+final continueWatchingProvider = NotifierProvider<ContinueWatchingViewModel, List<ContinueWatchingItem>>(
+  ContinueWatchingViewModel.new,
+);

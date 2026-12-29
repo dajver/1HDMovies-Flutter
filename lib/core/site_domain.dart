@@ -31,10 +31,29 @@ class Config {
 ///   catalogue and different stream servers).
 class SiteDomain {
   static const candidateHosts = [
-    '1hd.one', '1hd.art', '1hd.cc', '1hd.to', '1hd.co', '1hd.com',
-    '1hd.net', '1hd.io', '1hd.me', '1hd.tv', '1hd.la', '1hd.lat',
-    '1hd.pro', '1hd.site', '1hd.top', '1hd.watch', '1hd.movie',
-    '1hd.stream', '1hd.vip', '1hd.ru', '1hd.in', '1hd.sx', '1hd.gg',
+    '1hd.one',
+    '1hd.art',
+    '1hd.cc',
+    '1hd.to',
+    '1hd.co',
+    '1hd.com',
+    '1hd.net',
+    '1hd.io',
+    '1hd.me',
+    '1hd.tv',
+    '1hd.la',
+    '1hd.lat',
+    '1hd.pro',
+    '1hd.site',
+    '1hd.top',
+    '1hd.watch',
+    '1hd.movie',
+    '1hd.stream',
+    '1hd.vip',
+    '1hd.ru',
+    '1hd.in',
+    '1hd.sx',
+    '1hd.gg',
   ];
 
   static const preferredRecheckInterval = Duration(hours: 6);
@@ -139,16 +158,18 @@ class SiteDomain {
     var pending = ordered.length;
     for (var i = 0; i < ordered.length; i++) {
       final index = i;
-      probeHost(ordered[i]).then((landed) {
-        if (landed != null && (bestIndex < 0 || index < bestIndex)) {
-          bestIndex = index;
-          bestHost = landed;
-        }
-      }).whenComplete(() {
-        pending--;
-        // Nothing can outrank the preferred host — don't wait on dead ones.
-        if (!done.isCompleted && (bestIndex == 0 || pending == 0)) done.complete(bestHost);
-      });
+      probeHost(ordered[i])
+          .then((landed) {
+            if (landed != null && (bestIndex < 0 || index < bestIndex)) {
+              bestIndex = index;
+              bestHost = landed;
+            }
+          })
+          .whenComplete(() {
+            pending--;
+            // Nothing can outrank the preferred host — don't wait on dead ones.
+            if (!done.isCompleted && (bestIndex == 0 || pending == 0)) done.complete(bestHost);
+          });
     }
     if (ordered.isEmpty) return false;
     final winner = await done.future;

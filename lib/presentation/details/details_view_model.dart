@@ -39,8 +39,7 @@ class DetailsViewModel extends Notifier<DetailsState> {
     }
   }
 
-  void selectSeason(int index) =>
-      state = DetailsState(details: state.details, selectedSeason: index);
+  void selectSeason(int index) => state = DetailsState(details: state.details, selectedSeason: index);
 
   Future<void> toggleFavorite() async {
     final d = state.details;
@@ -86,5 +85,6 @@ class DetailsViewModel extends Notifier<DetailsState> {
   }
 }
 
-final detailsViewModelProvider =
-    NotifierProvider.autoDispose.family<DetailsViewModel, DetailsState, String>(DetailsViewModel.new);
+final detailsViewModelProvider = NotifierProvider.autoDispose.family<DetailsViewModel, DetailsState, String>(
+  DetailsViewModel.new,
+);

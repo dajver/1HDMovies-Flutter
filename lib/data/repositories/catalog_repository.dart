@@ -17,8 +17,12 @@ class CatalogRepository {
 
   /// The site's `/filter` page (genre / country / year / sort) for movies or shows.
   Future<List<MovieItem>> filtered(FilterOptions filters, {required bool movies, required int page}) async {
-    final uri = Uri.parse('${SiteDomain.baseUrl}/filter')
-        .replace(queryParameters: {...filters.query(movies: movies), 'page': '$page'});
+    final uri = Uri.parse('${SiteDomain.baseUrl}/filter').replace(
+      queryParameters: {
+        ...filters.query(movies: movies),
+        'page': '$page',
+      },
+    );
     return SiteParser.listing(await _client.get(uri.toString()));
   }
 
@@ -28,8 +32,8 @@ class CatalogRepository {
   }
 
   static String pageUrl(ListingSource source, int page) => switch (source.kind) {
-        ListingKind.movies => '${SiteDomain.baseUrl}/movies/page/$page',
-        ListingKind.tvShows => '${SiteDomain.baseUrl}/tv-series/page/$page',
-        ListingKind.tag => '${SiteDomain.absolute(source.url)}?page=$page',
-      };
+    ListingKind.movies => '${SiteDomain.baseUrl}/movies/page/$page',
+    ListingKind.tvShows => '${SiteDomain.baseUrl}/tv-series/page/$page',
+    ListingKind.tag => '${SiteDomain.absolute(source.url)}?page=$page',
+  };
 }

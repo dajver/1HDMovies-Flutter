@@ -24,17 +24,25 @@ class DashboardScreen extends ConsumerWidget {
     final regular = Ios.isRegular(context);
 
     return Scaffold(
-      appBar: iosNavBar(context, title: '1HD Movies', actions: [
-        BarIcon(icon: CupertinoIcons.search, tooltip: 'Search', onTap: () => AppRoutes.search(context)),
-        _BellButton(unread: ref.watch(notificationsProvider.select((s) => s.unreadCount))),
-        BarIcon(
-          icon: CupertinoIcons.heart_fill,
-          color: Ios.red,
-          tooltip: 'Favorites',
-          onTap: () => AppRoutes.favorites(context),
-        ),
-        BarIcon(icon: CupertinoIcons.person_crop_circle, tooltip: 'Settings', onTap: () => AppRoutes.account(context)),
-      ]),
+      appBar: iosNavBar(
+        context,
+        title: '1HD Movies',
+        actions: [
+          BarIcon(icon: CupertinoIcons.search, tooltip: 'Search', onTap: () => AppRoutes.search(context)),
+          _BellButton(unread: ref.watch(notificationsProvider.select((s) => s.unreadCount))),
+          BarIcon(
+            icon: CupertinoIcons.heart_fill,
+            color: Ios.red,
+            tooltip: 'Favorites',
+            onTap: () => AppRoutes.favorites(context),
+          ),
+          BarIcon(
+            icon: CupertinoIcons.person_crop_circle,
+            tooltip: 'Settings',
+            onTap: () => AppRoutes.account(context),
+          ),
+        ],
+      ),
       body: s.isOffline
           ? ErrorRetry(message: 'Could not reach the site.', onRetry: vm.refresh)
           : RefreshIndicator(
@@ -45,7 +53,10 @@ class DashboardScreen extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 children: _spaced([
                   if (s.homeLoading && s.featured.isEmpty)
-                    SizedBox(height: regular ? 380 : 220, child: const Center(child: Spinner()))
+                    SizedBox(
+                      height: regular ? 380 : 220,
+                      child: const Center(child: Spinner()),
+                    )
                   else
                     FeaturedCarousel(
                       items: s.featured,
@@ -79,10 +90,7 @@ class DashboardScreen extends ConsumerWidget {
   List<Widget> _spaced(List<Widget> children) {
     final visible = children.where((w) => !(w is MovieRow && w.movies.isEmpty)).toList();
     return [
-      for (var i = 0; i < visible.length; i++) ...[
-        if (i > 0) const SizedBox(height: 16),
-        visible[i],
-      ],
+      for (var i = 0; i < visible.length; i++) ...[if (i > 0) const SizedBox(height: 16), visible[i]],
     ];
   }
 }
@@ -97,7 +105,11 @@ class _BellButton extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        BarIcon(icon: CupertinoIcons.bell_fill, tooltip: 'Notifications', onTap: () => AppRoutes.notifications(context)),
+        BarIcon(
+          icon: CupertinoIcons.bell_fill,
+          tooltip: 'Notifications',
+          onTap: () => AppRoutes.notifications(context),
+        ),
         if (unread > 0)
           Positioned(
             right: 2,
@@ -106,8 +118,10 @@ class _BellButton extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                 decoration: BoxDecoration(color: Ios.red, borderRadius: BorderRadius.circular(8)),
-                child: Text('${unread > 99 ? 99 : unread}',
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+                child: Text(
+                  '${unread > 99 ? 99 : unread}',
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
               ),
             ),
           ),

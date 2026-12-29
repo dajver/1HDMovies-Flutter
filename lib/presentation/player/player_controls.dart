@@ -128,6 +128,8 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
     _hideTimer?.cancel();
     _hideTimer = Timer(_hideAfter, () {
       if (!mounted || _dragging != null || _panel != null || !_playing) return;
+      // Keep the PiP spinner in view until the floating window shows.
+      if (vm.pipStarting) return _scheduleHide();
       setState(() => _visible = false);
       // Buttons are invisible now: the root takes focus so ← / → seek again.
       if (_focus.hasFocus && !_focus.hasPrimaryFocus) _focus.requestFocus();
@@ -235,6 +237,9 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
         child: LayoutBuilder(
           builder: (context, box) => MouseRegion(
             onHover: (_) => _show(),
+            // The pointer hides with the controls (desktop) so it doesn't sit on
+            // the picture; moving the mouse brings both back.
+            cursor: _visible ? MouseCursor.defer : SystemMouseCursors.none,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _toggleVisible,
@@ -290,7 +295,10 @@ class _IosPlayerControlsState extends State<IosPlayerControls> {
                     right: 8,
                     top: 0,
                     bottom: 0,
-                    child: _icon(Icons.picture_in_picture_alt_rounded, 20, vm.enterPip, tooltip: 'Picture in Picture'),
+                    child: vm.pipStarting
+                        // Opening the floating window takes a moment: show it's on its way.
+                        ? const SizedBox(width: 46, height: 46, child: Center(child: Spinner(radius: 10)))
+                        : _icon(Icons.picture_in_picture_alt_rounded, 20, vm.enterPip, tooltip: 'Picture in Picture'),
                   ),
                 Center(
                   child: Padding(

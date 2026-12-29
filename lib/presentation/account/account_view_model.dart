@@ -43,15 +43,16 @@ class AccountViewModel extends Notifier<AccountState> {
     } on GoogleSignInException catch (e) {
       if (!ref.mounted) return;
       state = AccountState(
-        error: e.code == GoogleSignInExceptionCode.canceled ? null : 'Google sign-in failed: ${e.description ?? e.code.name}',
+        error: e.code == GoogleSignInExceptionCode.canceled
+            ? null
+            : 'Google sign-in failed: ${e.description ?? e.code.name}',
       );
     } on DesktopSignInCancelled {
       if (ref.mounted) state = const AccountState();
     } on FirebaseAuthException catch (e) {
       if (!ref.mounted) return;
       // Closing the Apple sheet surfaces as a cancel/unknown error — not worth an alert.
-      final cancelled = e.code == 'canceled' || e.code == 'web-context-canceled' ||
-          (e.message ?? '').contains('1001');
+      final cancelled = e.code == 'canceled' || e.code == 'web-context-canceled' || (e.message ?? '').contains('1001');
       state = AccountState(error: cancelled ? null : 'Sign-in failed: ${e.message ?? e.code}');
     } catch (e) {
       if (ref.mounted) state = AccountState(error: 'Sign-in failed: $e');

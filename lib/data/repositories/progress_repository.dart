@@ -31,10 +31,14 @@ class ProgressRepository {
   }
 
   /// Partially watched movies (they carry title / poster), newest first.
-  List<SyncedRecord> inProgressMovies() => store.records.values
-      .where((r) => r.data['contentType'] == 'Movie' && ((r.data['title'] as String?) ?? '').isNotEmpty && _isResumable(r))
-      .toList()
-    ..sort((a, b) => b.date.compareTo(a.date));
+  List<SyncedRecord> inProgressMovies() =>
+      store.records.values
+          .where(
+            (r) =>
+                r.data['contentType'] == 'Movie' && ((r.data['title'] as String?) ?? '').isNotEmpty && _isResumable(r),
+          )
+          .toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
 
   static double _pos(SyncedRecord r) => (r.data['position'] as num?)?.toDouble() ?? 0;
 

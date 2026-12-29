@@ -35,8 +35,22 @@ abstract final class AppRoutes {
   static void account(BuildContext context) => pushIos(context, const AccountScreen());
 
   static void watch(BuildContext context, {required String title, required String url, String thumbnail = ''}) =>
-      pushIos(context, PlayerScreen(args: PlayerArgs(title: title, watchUrl: url, thumbnail: thumbnail)));
+      pushIos(
+        context,
+        PlayerScreen(
+          args: PlayerArgs(title: title, watchUrl: url, thumbnail: thumbnail),
+        ),
+      );
 
-  static void watchEpisode(BuildContext context, {required String title, required List<Episode> episodes, required int index}) =>
-      pushIos(context, PlayerScreen(args: PlayerArgs(title: title, watchUrl: episodes[index].link, episodes: episodes, episodeIndex: index)));
+  static void watchEpisode(
+    BuildContext context, {
+    required String title,
+    required List<Episode> episodes,
+    required int index,
+  }) => pushIos(
+    context,
+    PlayerScreen(
+      args: PlayerArgs(title: title, watchUrl: episodes[index].link, episodes: episodes, episodeIndex: index),
+    ),
+  );
 }

@@ -91,5 +91,6 @@ class ListingViewModel extends Notifier<ListingState> {
 }
 
 /// One paginator per listing, discarded when its screen closes.
-final listingViewModelProvider =
-    NotifierProvider.autoDispose.family<ListingViewModel, ListingState, ListingSource>(ListingViewModel.new);
+final listingViewModelProvider = NotifierProvider.autoDispose.family<ListingViewModel, ListingState, ListingSource>(
+  ListingViewModel.new,
+);

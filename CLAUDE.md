@@ -18,7 +18,7 @@ iOS colors, glass toolbar buttons, iOS page transitions).
   `com.dajver.one_hd_movies`. Separate from the native app, so both can be installed.
 
 ## Commands
-- `dart analyze` (keep at "No issues found") · `flutter test` (~102 offline tests)
+- `dart analyze` (keep at "No issues found") · `flutter test` (~103 offline tests)
 - Live-site tests (skipped by default): `flutter test test/live_site_test.dart --run-skipped -t live`
   (`--plain-name "Ukrainian dub"` for just the dub sites)
 - Compile checks without signing: `flutter build ios --debug --no-codesign`;
@@ -107,14 +107,24 @@ presentation/        <feature>_view_model.dart (Notifier + immutable state) + <f
   recreated, so laptops' displays slept mid-film. Hand-off PiP pauses media_kit → AVPlayer keeps it on.
 - Controls (`player_controls.dart`): port of iOS CustomPlayerViewController. Keys: Space,
   ←/→ ±10 s, Esc; TV remote: hidden controls → ←/→ seek, OK/↑/↓ show; double-tap sides ±10 s.
+  The mouse pointer hides with the controls (`SystemMouseCursors.none` while hidden).
 - **PiP**: Android = system PiP of the whole activity (auto on leaving while playing,
   `MainActivity.kt`); iOS/macOS = hand-off to a native AVPlayer (`PipBridge` in
-  `ios/Runner/AppDelegate.swift` / `macos/Runner/MainFlutterWindow.swift`), media_kit pauses,
-  `pipStopped` hands position back; Windows = window becomes a borderless always-on-top
+  `ios/Runner/AppDelegate.swift` / `macos/Runner/MainFlutterWindow.swift`). Neither player
+  stalls during the hand-off: media_kit keeps playing while AVPlayer loads **muted**, then pauses
+  and sends `sync` (position → AVPlayer seeks + unmutes; unmutes itself after 3 s). AVPlayer's first seek is
+  keyframe-tolerant (`sync` then resumes it if media_kit was playing). Keep
+  `automaticallyWaitsToMinimizeStalling` on — off, a startup stall *pauses* AVPlayer; while it opens, the
+  PiP button is a spinner and further clicks are ignored (`pipStarting`) — a restart used to look
+  like an ignored first click. On restore
+  (expand / app reopened) native sends `pipRestoring` and holds AVKit's completion handler (≤7 s)
+  while `PlayerViewModel._warmUpForHandBack` buffers media_kit muted at that position; then
+  `pipStopped` hands the final position back (✕ close skips the warm-up); Windows = window becomes a borderless always-on-top
   mini player (`PipService._enterMiniWindow`, window_manager). Starting PiP collapses the app
   (iOS private `suspend`, macOS miniaturize/hide).
 - **macOS only**: returning to the app (Dock, ⌘-Tab, unhide) while in PiP stops PiP
-  (ignored 1.5 s after start). `MediaKeysBridge` = MPRemoteCommandCenter + Now Playing
+  (ignored 1.5 s after start). Reopening a minimised window uses `deminiaturize` only —
+  `makeKeyAndOrderFront` on it blocks the main thread for the Dock animation. `MediaKeysBridge` = MPRemoteCommandCenter + Now Playing
   (macOS only routes media keys to Now Playing apps): ⏯ in PiP drives the native player;
   ⏮/⏭ go to Dart; from PiP the next episode reopens in PiP (`_continueInPipUntil`, 60 s,
   old episode's progress saved from the hand-back position).

@@ -21,7 +21,10 @@ class NetImage extends StatelessWidget {
       errorBuilder: (_, _, _) => failed,
       loadingBuilder: (_, child, progress) => progress == null
           ? child
-          : ColoredBox(color: Ios.grayA(0.2), child: const Center(child: Spinner(radius: 9))),
+          : ColoredBox(
+              color: Ios.grayA(0.2),
+              child: const Center(child: Spinner(radius: 9)),
+            ),
     );
   }
 }
@@ -35,7 +38,14 @@ class MovieCard extends StatelessWidget {
   final double height;
   final VoidCallback? onTap;
   final bool autofocus;
-  const MovieCard({super.key, required this.movie, required this.height, this.width, this.onTap, this.autofocus = false});
+  const MovieCard({
+    super.key,
+    required this.movie,
+    required this.height,
+    this.width,
+    this.onTap,
+    this.autofocus = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +83,12 @@ class MovieCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(m.name, style: Ios.caption, maxLines: 2, overflow: TextOverflow.ellipsis),
             if (m.info.isNotEmpty)
-              Text(m.info, style: Ios.caption2.copyWith(color: Ios.gray), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(
+                m.info,
+                style: Ios.caption2.copyWith(color: Ios.gray),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
           ],
         ),
       ),
@@ -101,16 +116,19 @@ class PosterFrame extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
-        child: Stack(fit: StackFit.expand, children: [
-          child,
-          IgnorePointer(
-            child: AnimatedOpacity(
-              opacity: highlighted ? 1 : 0,
-              duration: const Duration(milliseconds: 200),
-              child: const ColoredBox(color: Color(0x26FFFFFF)),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            child,
+            IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: highlighted ? 1 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: const ColoredBox(color: Color(0x26FFFFFF)),
+              ),
             ),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -175,24 +193,45 @@ class PosterGrid extends StatelessWidget {
 
   /// Remote / keyboard: start with the first card focused.
   final bool autofocusFirst;
-  const PosterGrid({super.key, required this.movies, this.controller, this.footer, this.onOpen, this.autofocusFirst = true});
+  const PosterGrid({
+    super.key,
+    required this.movies,
+    this.controller,
+    this.footer,
+    this.onOpen,
+    this.autofocusFirst = true,
+  });
 
   @override
   Widget build(BuildContext context) {
     final w = Ios.gridCardWidth(context);
     final h = Ios.gridCardHeight(context);
     final gap = Ios.gridSpacing(context);
-    return LayoutBuilder(builder: (context, constraints) {
-      // As many fixed-width columns as fit; the leftover goes to the right edge
-      // so cards keep their size (and left alignment) while the window resizes.
-      const side = 16.0;
-      final columns = ((constraints.maxWidth - 2 * side + gap) / (w + gap)).floor().clamp(1, 100);
-      final rightPad = constraints.maxWidth - side - (columns * w + (columns - 1) * gap);
-      return _grid(context, columns: columns, height: h, gap: gap, padding: EdgeInsets.fromLTRB(side, 16, rightPad.clamp(side, double.infinity), 16));
-    });
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // As many fixed-width columns as fit; the leftover goes to the right edge
+        // so cards keep their size (and left alignment) while the window resizes.
+        const side = 16.0;
+        final columns = ((constraints.maxWidth - 2 * side + gap) / (w + gap)).floor().clamp(1, 100);
+        final rightPad = constraints.maxWidth - side - (columns * w + (columns - 1) * gap);
+        return _grid(
+          context,
+          columns: columns,
+          height: h,
+          gap: gap,
+          padding: EdgeInsets.fromLTRB(side, 16, rightPad.clamp(side, double.infinity), 16),
+        );
+      },
+    );
   }
 
-  Widget _grid(BuildContext context, {required int columns, required double height, required double gap, required EdgeInsets padding}) {
+  Widget _grid(
+    BuildContext context, {
+    required int columns,
+    required double height,
+    required double gap,
+    required EdgeInsets padding,
+  }) {
     final h = height;
     return CustomScrollView(
       controller: controller,
@@ -244,9 +283,16 @@ class ErrorRetry extends StatelessWidget {
           children: [
             const Icon(Icons.wifi_off, size: 50, color: Ios.gray),
             const SizedBox(height: 8),
-            Text(message, textAlign: TextAlign.center, style: Ios.body.copyWith(color: Ios.gray)),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: Ios.body.copyWith(color: Ios.gray),
+            ),
             const SizedBox(height: 8),
-            TextButton(onPressed: onRetry, child: const Text('Retry', style: TextStyle(color: Ios.blue))),
+            TextButton(
+              onPressed: onRetry,
+              child: const Text('Retry', style: TextStyle(color: Ios.blue)),
+            ),
           ],
         ),
       ),

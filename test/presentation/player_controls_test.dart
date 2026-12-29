@@ -20,20 +20,24 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     const args = PlayerArgs(title: 'Movie', watchUrl: 'https://1hd.one/movie/m/');
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        streamRepositoryProvider.overrideWithValue(_NoServers()),
-      ],
-      child: MaterialApp(
-        home: Consumer(builder: (context, ref, _) {
-          final s = ref.watch(playerViewModelProvider(args));
-          return Scaffold(
-            body: IosPlayerControls(state: s, vm: ref.read(playerViewModelProvider(args).notifier), onClose: () {}),
-          );
-        }),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          streamRepositoryProvider.overrideWithValue(_NoServers()),
+        ],
+        child: MaterialApp(
+          home: Consumer(
+            builder: (context, ref, _) {
+              final s = ref.watch(playerViewModelProvider(args));
+              return Scaffold(
+                body: IosPlayerControls(state: s, vm: ref.read(playerViewModelProvider(args).notifier), onClose: () {}),
+              );
+            },
+          ),
+        ),
       ),
-    ));
+    );
     await tester.pump();
 
     await tester.tap(find.text('Speed (1x)'));
@@ -53,20 +57,24 @@ void main() {
     tester.view.physicalSize = const Size(1000, 600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        streamRepositoryProvider.overrideWithValue(_NoServers()),
-      ],
-      child: MaterialApp(
-        home: Consumer(builder: (context, ref, _) {
-          final s = ref.watch(playerViewModelProvider(args));
-          return Scaffold(
-            body: IosPlayerControls(state: s, vm: ref.read(playerViewModelProvider(args).notifier), onClose: () {}),
-          );
-        }),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          streamRepositoryProvider.overrideWithValue(_NoServers()),
+        ],
+        child: MaterialApp(
+          home: Consumer(
+            builder: (context, ref, _) {
+              final s = ref.watch(playerViewModelProvider(args));
+              return Scaffold(
+                body: IosPlayerControls(state: s, vm: ref.read(playerViewModelProvider(args).notifier), onClose: () {}),
+              );
+            },
+          ),
+        ),
       ),
-    ));
+    );
     await tester.pump();
 
     Future<void> doubleTapAt(Offset p) async {
@@ -89,5 +97,48 @@ void main() {
     expect(find.text('+10s'), findsNothing);
     expect(find.text('−10s'), findsNothing);
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('the mouse pointer hides together with the controls', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    const args = PlayerArgs(title: 'Movie', watchUrl: 'https://1hd.one/movie/m/');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          streamRepositoryProvider.overrideWithValue(_NoServers()),
+        ],
+        child: MaterialApp(
+          home: Consumer(
+            builder: (context, ref, _) {
+              final s = ref.watch(playerViewModelProvider(args));
+              return Scaffold(
+                body: IosPlayerControls(state: s, vm: ref.read(playerViewModelProvider(args).notifier), onClose: () {}),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    MouseCursor cursor() => tester
+        .widgetList<MouseRegion>(
+          find.descendant(of: find.byType(IosPlayerControls), matching: find.byType(MouseRegion)),
+        )
+        .first
+        .cursor;
+    expect(cursor(), MouseCursor.defer, reason: 'controls shown → normal pointer');
+
+    // A single tap on the picture (away from the buttons) hides the controls.
+    final size = tester.getSize(find.byType(IosPlayerControls));
+    await tester.tapAt(Offset(size.width * 0.5, size.height * 0.75));
+    await tester.pump(const Duration(milliseconds: 400)); // double-tap timeout
+    expect(cursor(), SystemMouseCursors.none);
+
+    await tester.tapAt(Offset(size.width * 0.5, size.height * 0.75));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(cursor(), MouseCursor.defer);
   });
 }

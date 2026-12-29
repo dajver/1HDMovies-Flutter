@@ -12,9 +12,9 @@ class IosSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-        child: Text(text.toUpperCase(), style: Ios.caption.copyWith(color: Ios.gray, fontSize: 13)),
-      );
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+    child: Text(text.toUpperCase(), style: Ios.caption.copyWith(color: Ios.gray, fontSize: 13)),
+  );
 }
 
 class IosSectionFooter extends StatelessWidget {
@@ -23,9 +23,9 @@ class IosSectionFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
-        child: Text(text, style: Ios.caption.copyWith(color: Ios.gray, fontSize: 13)),
-      );
+    padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+    child: Text(text, style: Ios.caption.copyWith(color: Ios.gray, fontSize: 13)),
+  );
 }
 
 class IosGroup extends StatelessWidget {
@@ -34,17 +34,19 @@ class IosGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: Material(
-          color: Ios.grayA(0.15),
-          child: Column(children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) Divider(height: 0.5, thickness: 0.5, indent: 16, color: Ios.grayA(0.3)),
-              children[i],
-            ],
-          ]),
-        ),
-      );
+    borderRadius: BorderRadius.circular(10),
+    child: Material(
+      color: Ios.grayA(0.15),
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) Divider(height: 0.5, thickness: 0.5, indent: 16, color: Ios.grayA(0.3)),
+            children[i],
+          ],
+        ],
+      ),
+    ),
+  );
 }
 
 class IosRow extends StatelessWidget {
@@ -56,18 +58,20 @@ class IosRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IosFocusable(
-        onTap: onTap,
-        builder: (_, highlighted) => FocusRing(
-          highlighted: highlighted,
-          radius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-            child: Row(children: [
-              if (leading != null) ...[leading!, const SizedBox(width: 12)],
-              Expanded(child: child),
-              ?trailing,
-            ]),
-          ),
+    onTap: onTap,
+    builder: (_, highlighted) => FocusRing(
+      highlighted: highlighted,
+      radius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        child: Row(
+          children: [
+            if (leading != null) ...[leading!, const SizedBox(width: 12)],
+            Expanded(child: child),
+            ?trailing,
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }

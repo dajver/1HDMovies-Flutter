@@ -14,7 +14,11 @@ class WatchPageInfo {
 
   @override
   bool operator ==(Object other) =>
-      other is WatchPageInfo && other.title == title && other.year == year && other.season == season && other.episode == episode;
+      other is WatchPageInfo &&
+      other.title == title &&
+      other.year == year &&
+      other.season == season &&
+      other.episode == episode;
 
   @override
   int get hashCode => Object.hash(title, year, season, episode);

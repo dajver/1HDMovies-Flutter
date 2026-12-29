@@ -13,10 +13,12 @@ class TitleRepository {
     final html = await _client.get(link);
     final seasons = link.contains('/movie/')
         ? const <Season>[]
-        : await Future.wait(SiteParser.seasonIds(html).map((s) async {
-            final (id, title) = s;
-            return Season(id: id, title: title, episodes: await _episodes(id));
-          }));
+        : await Future.wait(
+            SiteParser.seasonIds(html).map((s) async {
+              final (id, title) = s;
+              return Season(id: id, title: title, episodes: await _episodes(id));
+            }),
+          );
     return SiteParser.details(html, link: link, seasons: seasons);
   }
 

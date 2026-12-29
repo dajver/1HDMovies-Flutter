@@ -20,10 +20,10 @@ class SyncedRecord {
   Map<String, Object?> toJson() => {'key': key, 'date': date.millisecondsSinceEpoch, 'data': data};
 
   factory SyncedRecord.fromJson(Map<String, dynamic> j) => SyncedRecord(
-        j['key'] as String,
-        DateTime.fromMillisecondsSinceEpoch(j['date'] as int),
-        Map<String, Object?>.from(j['data'] as Map? ?? const {}),
-      );
+    j['key'] as String,
+    DateTime.fromMillisecondsSinceEpoch(j['date'] as int),
+    Map<String, Object?>.from(j['data'] as Map? ?? const {}),
+  );
 }
 
 /// Local half of a synced collection: active records + tombstones.
@@ -90,7 +90,10 @@ class SyncedStore with BatchedPrefsWrites {
   /// Collision rule (iOS `LinkMigration`): a record already under the new key
   /// was saved after the move, so it wins and the old-host one is dropped.
   /// Returns whether anything changed.
-  Future<bool> rekey(String Function(String) rewrite, {Map<String, Object?> Function(Map<String, Object?>)? rewriteData}) async {
+  Future<bool> rekey(
+    String Function(String) rewrite, {
+    Map<String, Object?> Function(Map<String, Object?>)? rewriteData,
+  }) async {
     var changed = false;
     for (final old in _records.keys.toList()) {
       final record = _records[old]!;
@@ -141,7 +144,9 @@ class SyncedStore with BatchedPrefsWrites {
       }
       final t = _prefs.getString(_tombstonesKey);
       if (t != null) {
-        (jsonDecode(t) as Map).forEach((k, v) => _tombstones[k as String] = DateTime.fromMillisecondsSinceEpoch(v as int));
+        (jsonDecode(t) as Map).forEach(
+          (k, v) => _tombstones[k as String] = DateTime.fromMillisecondsSinceEpoch(v as int),
+        );
       }
     } catch (_) {
       _records.clear();

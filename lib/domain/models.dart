@@ -21,22 +21,22 @@ class MovieItem {
   });
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'thumbnail': thumbnail,
-        'link': link,
-        'type': type.name,
-        'quality': quality,
-        'info': info,
-      };
+    'name': name,
+    'thumbnail': thumbnail,
+    'link': link,
+    'type': type.name,
+    'quality': quality,
+    'info': info,
+  };
 
   factory MovieItem.fromJson(Map<String, dynamic> j) => MovieItem(
-        name: j['name'] ?? '',
-        thumbnail: j['thumbnail'] ?? '',
-        link: j['link'] ?? '',
-        type: j['type'] == MediaType.movie.name ? MediaType.movie : MediaType.tvShow,
-        quality: j['quality'] ?? '',
-        info: j['info'] ?? '',
-      );
+    name: j['name'] ?? '',
+    thumbnail: j['thumbnail'] ?? '',
+    link: j['link'] ?? '',
+    type: j['type'] == MediaType.movie.name ? MediaType.movie : MediaType.tvShow,
+    quality: j['quality'] ?? '',
+    info: j['info'] ?? '',
+  );
 }
 
 /// A slide of the home-page carousel.
@@ -125,13 +125,13 @@ class MovieDetails {
   });
 
   MovieItem toItem() => MovieItem(
-        name: name,
-        thumbnail: thumbnail,
-        link: link,
-        type: type,
-        quality: quality,
-        info: release.length >= 4 ? release.substring(0, 4) : release,
-      );
+    name: name,
+    thumbnail: thumbnail,
+    link: link,
+    type: type,
+    quality: quality,
+    info: release.length >= 4 ? release.substring(0, 4) : release,
+  );
 }
 
 /// One of the streaming servers offered on a watch page.

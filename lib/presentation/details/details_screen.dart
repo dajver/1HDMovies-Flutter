@@ -28,21 +28,25 @@ class DetailsScreen extends ConsumerWidget {
     final d = s.details;
 
     return Scaffold(
-      appBar: iosNavBar(context, title: d?.name ?? '', actions: [
-        if (d != null && DeepLink.shareUrl(url) != null) _ShareButton(details: d, url: DeepLink.shareUrl(url)!),
-        if (d != null) _WatchedButton(link: d.link, onTap: vm.toggleWatched),
-        if (d != null) _FavoriteButton(link: d.link, onTap: vm.toggleFavorite),
-      ]),
+      appBar: iosNavBar(
+        context,
+        title: d?.name ?? '',
+        actions: [
+          if (d != null && DeepLink.shareUrl(url) != null) _ShareButton(details: d, url: DeepLink.shareUrl(url)!),
+          if (d != null) _WatchedButton(link: d.link, onTap: vm.toggleWatched),
+          if (d != null) _FavoriteButton(link: d.link, onTap: vm.toggleFavorite),
+        ],
+      ),
       body: switch (s) {
         DetailsState(error: final error?) => ErrorRetry(message: error, onRetry: vm.load),
         DetailsState(details: final details?) => SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: _DetailsBody(details: details, state: s, vm: vm),
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: _DetailsBody(details: details, state: s, vm: vm),
+        ),
         _ => const Padding(
-            padding: EdgeInsets.only(top: 100),
-            child: Align(alignment: Alignment.topCenter, child: Spinner()),
-          ),
+          padding: EdgeInsets.only(top: 100),
+          child: Align(alignment: Alignment.topCenter, child: Spinner()),
+        ),
       },
     );
   }
@@ -70,12 +74,9 @@ class _ShareButton extends StatelessWidget {
         // iPad / Mac anchor the share sheet to the button.
         final box = context.findRenderObject() as RenderBox?;
         final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
-        SharePlus.instance.share(ShareParams(
-          text: '$_message\n$url',
-          subject: details.name,
-          title: details.name,
-          sharePositionOrigin: origin,
-        ));
+        SharePlus.instance.share(
+          ShareParams(text: '$_message\n$url', subject: details.name, title: details.name, sharePositionOrigin: origin),
+        );
       },
     );
   }
@@ -168,10 +169,14 @@ class _DetailsBody extends ConsumerWidget {
                     ..._info(context, Ios.title),
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Wrap(spacing: 12, runSpacing: 12, children: [
-                        if (d.seasons.isEmpty) _watchButton(context, expanded: false),
-                        _trailerButton(expanded: false),
-                      ]),
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          if (d.seasons.isEmpty) _watchButton(context, expanded: false),
+                          _trailerButton(expanded: false),
+                        ],
+                      ),
                     ),
                   ]),
                 ),
@@ -191,11 +196,13 @@ class _DetailsBody extends ConsumerWidget {
     return IosFocusable(
       onTap: d.thumbnail.isEmpty
           ? null
-          : () => Navigator.of(context).push(PageRouteBuilder(
+          : () => Navigator.of(context).push(
+              PageRouteBuilder(
                 opaque: false,
                 pageBuilder: (_, _, _) => FullScreenImage(url: d.thumbnail),
                 transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
-              )),
+              ),
+            ),
       builder: (_, highlighted) => AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         foregroundDecoration: BoxDecoration(
@@ -211,12 +218,12 @@ class _DetailsBody extends ConsumerWidget {
   }
 
   List<Widget> _info(BuildContext context, TextStyle titleStyle) => [
-        Text(d.name, style: titleStyle),
-        if (d.quality.isNotEmpty) QualityBadge(d.quality, large: true),
-        if (d.description.isNotEmpty)
-          Text(d.description, style: Ios.body.copyWith(color: Colors.white.withValues(alpha: 0.8))),
-        _detailsSection(context),
-      ];
+    Text(d.name, style: titleStyle),
+    if (d.quality.isNotEmpty) QualityBadge(d.quality, large: true),
+    if (d.description.isNotEmpty)
+      Text(d.description, style: Ios.body.copyWith(color: Colors.white.withValues(alpha: 0.8))),
+    _detailsSection(context),
+  ];
 
   Widget _detailsSection(BuildContext context) {
     return Column(
@@ -235,47 +242,50 @@ class _DetailsBody extends ConsumerWidget {
   }
 
   Widget _label(String label) => SizedBox(
-        width: 80,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 1),
-          child: Text('$label:', style: Ios.caption.copyWith(color: Ios.gray)),
-        ),
-      );
+    width: 80,
+    child: Padding(
+      padding: const EdgeInsets.only(top: 1),
+      child: Text('$label:', style: Ios.caption.copyWith(color: Ios.gray)),
+    ),
+  );
 
   Widget _detailRow(String label, String value) => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [_label(label), Expanded(child: Text(value, style: Ios.caption))],
-      );
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _label(label),
+      Expanded(child: Text(value, style: Ios.caption)),
+    ],
+  );
 
   /// Clickable capsule chips; each opens its listing.
   Widget _tagRow(BuildContext context, String label, List<TagRef> tags) => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _label(label),
-          Expanded(
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final t in tags)
-                  IosFocusable(
-                    onTap: () => AppRoutes.tag(context, t),
-                    builder: (_, highlighted) => AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: highlighted ? 0.3 : 0.12),
-                        borderRadius: BorderRadius.circular(100),
-                        border: Border.all(color: highlighted ? Colors.white : Colors.transparent, width: 1.5),
-                      ),
-                      child: Text(t.name, style: Ios.caption),
-                    ),
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _label(label),
+      Expanded(
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final t in tags)
+              IosFocusable(
+                onTap: () => AppRoutes.tag(context, t),
+                builder: (_, highlighted) => AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: highlighted ? 0.3 : 0.12),
+                    borderRadius: BorderRadius.circular(100),
+                    border: Border.all(color: highlighted ? Colors.white : Colors.transparent, width: 1.5),
                   ),
-              ],
-            ),
-          ),
-        ],
-      );
+                  child: Text(t.name, style: Ios.caption),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
 
   Widget _bigButton({
     required IconData icon,
@@ -315,24 +325,24 @@ class _DetailsBody extends ConsumerWidget {
   }
 
   Widget _watchButton(BuildContext context, {required bool expanded}) => _bigButton(
-        icon: CupertinoIcons.play_fill,
-        text: 'Watch Now',
-        color: Ios.red,
-        expanded: expanded,
-        autofocus: true, // remote: start on the main action
-        onTap: () => AppRoutes.watch(context, title: d.name, url: d.link, thumbnail: d.thumbnail),
-      );
+    icon: CupertinoIcons.play_fill,
+    text: 'Watch Now',
+    color: Ios.red,
+    expanded: expanded,
+    autofocus: true, // remote: start on the main action
+    onTap: () => AppRoutes.watch(context, title: d.name, url: d.link, thumbnail: d.thumbnail),
+  );
 
   Widget _trailerButton({required bool expanded}) => _bigButton(
-        icon: CupertinoIcons.play_rectangle_fill,
-        text: 'Trailer',
-        color: Colors.white.withValues(alpha: 0.15),
-        expanded: expanded,
-        onTap: () {
-          final uri = vm.trailerUri();
-          if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
-        },
-      );
+    icon: CupertinoIcons.play_rectangle_fill,
+    text: 'Trailer',
+    color: Colors.white.withValues(alpha: 0.15),
+    expanded: expanded,
+    onTap: () {
+      final uri = vm.trailerUri();
+      if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
+    },
+  );
 
   Widget _seasonsSection(BuildContext context, Set<String> watched) {
     final season = state.season!;
@@ -381,28 +391,33 @@ class _DetailsBody extends ConsumerWidget {
 
   void _episodeMenu(BuildContext context, Episode e, Set<String> watched) {
     final isWatched = watched.contains(e.link);
-    showIosActions(context, title: e.label, actions: [
-      isWatched
-          ? IosAction('Mark as Unwatched', () => vm.markEpisode(e, watched: false), destructive: true)
-          : IosAction('Mark as Watched', () => vm.markEpisode(e, watched: true)),
-    ]);
+    showIosActions(
+      context,
+      title: e.label,
+      actions: [
+        isWatched
+            ? IosAction('Mark as Unwatched', () => vm.markEpisode(e, watched: false), destructive: true)
+            : IosAction('Mark as Watched', () => vm.markEpisode(e, watched: true)),
+      ],
+    );
   }
 
   /// A partially watched season offers both.
   void _seasonMenu(BuildContext context, Season s, Set<String> watched) {
     final links = s.episodes.map((e) => e.link);
-    showIosActions(context, title: s.title, actions: [
-      if (links.any((l) => !watched.contains(l)))
-        IosAction('Mark Season as Watched', () => vm.markSeason(s, watched: true)),
-      if (links.any(watched.contains))
-        IosAction('Mark Season as Unwatched', () => vm.markSeason(s, watched: false), destructive: true),
-    ]);
+    showIosActions(
+      context,
+      title: s.title,
+      actions: [
+        if (links.any((l) => !watched.contains(l)))
+          IosAction('Mark Season as Watched', () => vm.markSeason(s, watched: true)),
+        if (links.any(watched.contains))
+          IosAction('Mark Season as Unwatched', () => vm.markSeason(s, watched: false), destructive: true),
+      ],
+    );
   }
 
   List<Widget> _gap(double space, List<Widget> children) => [
-        for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) SizedBox(height: space),
-          children[i],
-        ],
-      ];
+    for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: space), children[i]],
+  ];
 }

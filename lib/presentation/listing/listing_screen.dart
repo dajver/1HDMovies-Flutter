@@ -57,28 +57,34 @@ class _ListingScreenState extends ConsumerState<ListingScreen> {
       body: Column(
         children: [
           if (_vm.supportsFilters)
-            Align(alignment: Alignment.centerLeft, child: FilterBar(filters: s.filters, onChanged: _vm.setFilters)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilterBar(filters: s.filters, onChanged: _vm.setFilters),
+            ),
           Expanded(
             child: s.items.isEmpty && s.error != null
                 ? ErrorRetry(message: s.error!, onRetry: _vm.loadMore)
                 : s.isEmptyResult
-                    ? Center(child: Text('No results found', style: Ios.body.copyWith(color: Ios.gray)))
-                    : PosterGrid(
-                        movies: s.items,
-                        controller: _scroll,
-                        footer: Padding(
-                          padding: const EdgeInsets.only(bottom: 24),
-                          child: Center(
-                            child: s.loading
-                                ? const Spinner()
-                                : s.error != null
-                                    ? TextButton(
-                                        onPressed: _vm.loadMore,
-                                        child: const Text('Retry', style: TextStyle(color: Ios.blue)))
-                                    : const SizedBox.shrink(),
-                          ),
-                        ),
+                ? Center(
+                    child: Text('No results found', style: Ios.body.copyWith(color: Ios.gray)),
+                  )
+                : PosterGrid(
+                    movies: s.items,
+                    controller: _scroll,
+                    footer: Padding(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      child: Center(
+                        child: s.loading
+                            ? const Spinner()
+                            : s.error != null
+                            ? TextButton(
+                                onPressed: _vm.loadMore,
+                                child: const Text('Retry', style: TextStyle(color: Ios.blue)),
+                              )
+                            : const SizedBox.shrink(),
                       ),
+                    ),
+                  ),
           ),
         ],
       ),

@@ -14,11 +14,11 @@ enum SubtitleFont {
 
   /// System fonts per platform, first available wins.
   List<String>? get families => switch (this) {
-        SubtitleFont.standard => null,
-        SubtitleFont.rounded => const ['SF Pro Rounded', '.SF UI Rounded', 'Arial Rounded MT Bold', 'Segoe UI'],
-        SubtitleFont.serif => const ['New York', 'Georgia', 'Times New Roman', 'Noto Serif', 'serif'],
-        SubtitleFont.monospaced => const ['SF Mono', 'Menlo', 'Consolas', 'Courier New', 'monospace'],
-      };
+    SubtitleFont.standard => null,
+    SubtitleFont.rounded => const ['SF Pro Rounded', '.SF UI Rounded', 'Arial Rounded MT Bold', 'Segoe UI'],
+    SubtitleFont.serif => const ['New York', 'Georgia', 'Times New Roman', 'Noto Serif', 'serif'],
+    SubtitleFont.monospaced => const ['SF Mono', 'Menlo', 'Consolas', 'Courier New', 'monospace'],
+  };
 }
 
 enum SubtitleTextColor {
@@ -82,30 +82,29 @@ class SubtitleStyle {
     double? backgroundOpacity,
     double? bottomOffset,
     bool? enabledByDefault,
-  }) =>
-      SubtitleStyle(
-        fontSize: fontSize ?? this.fontSize,
-        font: font ?? this.font,
-        bold: bold ?? this.bold,
-        textColor: textColor ?? this.textColor,
-        outline: outline ?? this.outline,
-        background: background ?? this.background,
-        backgroundOpacity: backgroundOpacity ?? this.backgroundOpacity,
-        bottomOffset: bottomOffset ?? this.bottomOffset,
-        enabledByDefault: enabledByDefault ?? this.enabledByDefault,
-      );
+  }) => SubtitleStyle(
+    fontSize: fontSize ?? this.fontSize,
+    font: font ?? this.font,
+    bold: bold ?? this.bold,
+    textColor: textColor ?? this.textColor,
+    outline: outline ?? this.outline,
+    background: background ?? this.background,
+    backgroundOpacity: backgroundOpacity ?? this.backgroundOpacity,
+    bottomOffset: bottomOffset ?? this.bottomOffset,
+    enabledByDefault: enabledByDefault ?? this.enabledByDefault,
+  );
 
   Map<String, Object> toJson() => {
-        'fontSize': fontSize,
-        'design': font.name,
-        'bold': bold,
-        'textColor': textColor.name,
-        'outline': outline,
-        'backgroundColor': background.name,
-        'backgroundOpacity': backgroundOpacity,
-        'bottomOffset': bottomOffset,
-        'enabledByDefault': enabledByDefault,
-      };
+    'fontSize': fontSize,
+    'design': font.name,
+    'bold': bold,
+    'textColor': textColor.name,
+    'outline': outline,
+    'backgroundColor': background.name,
+    'backgroundOpacity': backgroundOpacity,
+    'bottomOffset': bottomOffset,
+    'enabledByDefault': enabledByDefault,
+  };
 
   /// Missing / unknown values fall back to defaults individually.
   factory SubtitleStyle.fromJson(Map<String, dynamic> j) {

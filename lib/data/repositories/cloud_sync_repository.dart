@@ -23,8 +23,8 @@ import 'notifications_repository.dart';
 /// union resurrects anything removed on one device from another device's copy.
 class CloudSyncRepository {
   CloudSyncRepository({required String? Function() uid, FirebaseFirestore Function()? firestore})
-      : _uid = uid, // ignore: prefer_initializing_formals
-        _firestore = firestore ?? (() => FirebaseFirestore.instance);
+    : _uid = uid, // ignore: prefer_initializing_formals
+      _firestore = firestore ?? (() => FirebaseFirestore.instance);
 
   final String? Function() _uid;
   final FirebaseFirestore Function() _firestore;
@@ -38,12 +38,11 @@ class CloudSyncRepository {
 
   /// Local record → cloud fields (without `deleted` / `updatedAt`).
   static Map<String, Object?> toCloud(SyncCollection c, SyncedRecord r) => switch (c) {
-        SyncCollection.favorites => {...r.data, c.keyField: r.key, 'addedAt': Timestamp.fromDate(r.date)},
-        SyncCollection.watched ||
-        SyncCollection.watchedEpisodes =>
-          {c.keyField: r.key, 'watchedAt': Timestamp.fromDate(r.date)},
-        SyncCollection.playbackProgress => {...r.data, c.keyField: r.key},
-      };
+    SyncCollection.favorites => {...r.data, c.keyField: r.key, 'addedAt': Timestamp.fromDate(r.date)},
+    SyncCollection.watched ||
+    SyncCollection.watchedEpisodes => {c.keyField: r.key, 'watchedAt': Timestamp.fromDate(r.date)},
+    SyncCollection.playbackProgress => {...r.data, c.keyField: r.key},
+  };
 
   /// Cloud doc → local record (Timestamps dropped; the date is kept separately).
   static SyncedRecord fromCloud(SyncCollection c, String key, Map<String, dynamic> data, DateTime date) {
@@ -56,22 +55,28 @@ class CloudSyncRepository {
   }
 
   static Object? _jsonSafe(Object? v) => switch (v) {
-        Timestamp t => t.millisecondsSinceEpoch,
-        Map m => m.map((k, val) => MapEntry('$k', _jsonSafe(val))),
-        List l => l.map(_jsonSafe).toList(),
-        _ => v,
-      };
+    Timestamp t => t.millisecondsSinceEpoch,
+    Map m => m.map((k, val) => MapEntry('$k', _jsonSafe(val))),
+    List l => l.map(_jsonSafe).toList(),
+    _ => v,
+  };
 
   static DateTime cloudDate(SyncCollection c, Map<String, dynamic> data) {
     final ts = data['updatedAt'] ?? data[c.legacyDateField];
     return ts is Timestamp ? ts.toDate() : DateTime.fromMillisecondsSinceEpoch(0);
   }
 
-  static Map<String, Object?> _active(Map<String, Object?> fields, DateTime date) =>
-      {...fields, 'deleted': false, 'updatedAt': Timestamp.fromDate(date)};
+  static Map<String, Object?> _active(Map<String, Object?> fields, DateTime date) => {
+    ...fields,
+    'deleted': false,
+    'updatedAt': Timestamp.fromDate(date),
+  };
 
-  static Map<String, Object?> _tombstone(SyncCollection c, String key, DateTime at) =>
-      {c.keyField: key, 'deleted': true, 'updatedAt': Timestamp.fromDate(at)};
+  static Map<String, Object?> _tombstone(SyncCollection c, String key, DateTime at) => {
+    c.keyField: key,
+    'deleted': true,
+    'updatedAt': Timestamp.fromDate(at),
+  };
 
   // --------------------------------------------- single-record writes (live)
 
@@ -85,7 +90,10 @@ class CloudSyncRepository {
   /// Waits for in-flight single-record writes (done before a full sync).
   Future<void> drain() => Future.wait(_chains.values.toList());
 
-  QueryDocumentSnapshot<Map<String, dynamic>>? _newest(SyncCollection c, List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+  QueryDocumentSnapshot<Map<String, dynamic>>? _newest(
+    SyncCollection c,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
     QueryDocumentSnapshot<Map<String, dynamic>>? best;
     for (final d in docs) {
       if (best == null || cloudDate(c, d.data()).isAfter(cloudDate(c, best.data()))) best = d;
@@ -229,9 +237,9 @@ class CloudSyncRepository {
     final uid = _uid();
     if (uid == null) return;
     Map<String, Object?> moved(Map<String, dynamic> d, List<String> fields) => {
-          for (final f in fields)
-            if (d[f] is String && SiteDomain.live(d[f] as String) != d[f]) f: SiteDomain.live(d[f] as String),
-        };
+      for (final f in fields)
+        if (d[f] is String && SiteDomain.live(d[f] as String) != d[f]) f: SiteDomain.live(d[f] as String),
+    };
 
     await _migrateCollection(uid, 'favorites', 'linkToDetails', (d) {
       final updates = moved(d, const ['linkToDetails', 'linkToWatch', 'watchMovieLinkWithEpisodeId']);
@@ -278,7 +286,10 @@ class CloudSyncRepository {
   ) async {
     try {
       final docs = (await _named(uid, name).get()).docs;
-      final keys = {for (final d in docs) if (d.data()[keyField] is String) d.data()[keyField] as String};
+      final keys = {
+        for (final d in docs)
+          if (d.data()[keyField] is String) d.data()[keyField] as String,
+      };
       for (final doc in docs) {
         final data = doc.data();
         final updates = rewrite(data);
@@ -313,21 +324,21 @@ class CloudSyncRepository {
   static DateTime _ts(Object? v) => v is Timestamp ? v.toDate() : DateTime.fromMillisecondsSinceEpoch(0);
 
   static Map<String, Object> _snapshotData(EpisodeSnapshot s) => {
-        'linkToDetails': s.showLink,
-        'knownEpisodeLinks': s.knownEpisodeLinks,
-        'lastCheckedAt': Timestamp.fromDate(s.lastCheckedAt),
-      };
+    'linkToDetails': s.showLink,
+    'knownEpisodeLinks': s.knownEpisodeLinks,
+    'lastCheckedAt': Timestamp.fromDate(s.lastCheckedAt),
+  };
 
   static Map<String, Object> _notificationData(ShowNotification n) => {
-        'showLinkToDetails': n.showLink,
-        'showName': n.showName,
-        'showThumbnail': n.showThumbnail,
-        'newEpisodeCount': n.newEpisodeCount,
-        'latestEpisodeNumber': n.latestEpisodeNumber,
-        'latestEpisodeName': n.latestEpisodeName,
-        'detectedAt': Timestamp.fromDate(n.detectedAt),
-        'isRead': n.isRead,
-      };
+    'showLinkToDetails': n.showLink,
+    'showName': n.showName,
+    'showThumbnail': n.showThumbnail,
+    'newEpisodeCount': n.newEpisodeCount,
+    'latestEpisodeNumber': n.latestEpisodeNumber,
+    'latestEpisodeName': n.latestEpisodeName,
+    'detectedAt': Timestamp.fromDate(n.detectedAt),
+    'isRead': n.isRead,
+  };
 
   void uploadSnapshot(EpisodeSnapshot s) {
     final uid = _uid();
@@ -395,7 +406,11 @@ class CloudSyncRepository {
       final d = doc.data();
       final link = d['linkToDetails'];
       if (link is! String) continue;
-      final remote = EpisodeSnapshot(link, List<String>.from(d['knownEpisodeLinks'] as List? ?? const []), _ts(d['lastCheckedAt']));
+      final remote = EpisodeSnapshot(
+        link,
+        List<String>.from(d['knownEpisodeLinks'] as List? ?? const []),
+        _ts(d['lastCheckedAt']),
+      );
       final local = repo.snapshot(link);
       if (local == null || remote.lastCheckedAt.isAfter(local.lastCheckedAt)) await repo.applyRemoteSnapshot(remote);
     }
@@ -429,15 +444,17 @@ class CloudSyncRepository {
   void _enqueueNamed(String collection, String key, Future<void> Function() op) {
     final chainKey = '$collection|$key';
     late final Future<void> next;
-    next = (_chains[chainKey] ?? Future<void>.value()).then((_) => op()).catchError((Object e) {
-      debugPrint('[sync] $collection write failed: $e');
-    }).whenComplete(() {
-      if (identical(_chains[chainKey], next)) _chains.remove(chainKey);
-    });
+    next = (_chains[chainKey] ?? Future<void>.value())
+        .then((_) => op())
+        .catchError((Object e) {
+          debugPrint('[sync] $collection write failed: $e');
+        })
+        .whenComplete(() {
+          if (identical(_chains[chainKey], next)) _chains.remove(chainKey);
+        });
     _chains[chainKey] = next;
   }
 }
-
 
 class _CloudEntry {
   final DocumentReference<Map<String, dynamic>> ref;

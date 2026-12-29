@@ -36,6 +36,8 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
   private var pip: AVPictureInPictureController?
   private var possibleObservation: NSKeyValueObservation?
   private var pendingStart: FlutterResult?
+  /// Playback speed handed over from Dart.
+  private var rate: Float = 1
 
   func attach(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: "onehd/pip", binaryMessenger: messenger)
@@ -57,6 +59,11 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
             position: args["position"] as? Double ?? 0,
             rate: Float(args["rate"] as? Double ?? 1),
             result: result)
+    case "sync":
+      // Dart's player kept playing while this one loaded (muted): catch up.
+      let args = call.arguments as? [String: Any]
+      sync(to: args?["position"] as? Double, playing: args?["playing"] as? Bool ?? true)
+      result(nil)
     case "stop":
       pip?.stopPictureInPicture()
       result(nil)
@@ -93,7 +100,16 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
     self.pip = pip
     self.pendingStart = result
 
-    player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+    // Nearest keyframe is enough (an exact HLS seek costs seconds): Dart's
+    // "sync" sets the precise position once PiP shows. (Don't turn off
+    // automaticallyWaitsToMinimizeStalling: then a stall *pauses* the player.)
+    self.rate = rate
+    player.seek(to: CMTime(seconds: position, preferredTimescale: 600),
+                toleranceBefore: CMTime(seconds: 5, preferredTimescale: 600),
+                toleranceAfter: CMTime(seconds: 5, preferredTimescale: 600))
+    // Muted until Dart hands over ("sync"): its player keeps playing in the
+    // app until the floating window shows, so the picture never stalls.
+    player.isMuted = true
     player.playImmediately(atRate: rate)
 
     possibleObservation = pip.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] controller, _ in
@@ -102,15 +118,32 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
       DispatchQueue.main.async { controller.startPictureInPicture() }
     }
     // Never hang the Dart side if the stream can't load.
-    DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
-      guard let self, let pending = self.pendingStart else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self, weak player] in
+      guard let self, let player, self.player === player, let pending = self.pendingStart else { return }
       self.pendingStart = nil
       pending(false)
       self.cleanup()
     }
   }
 
+  /// Jumps to where Dart's player got to (a few seconds on, usually buffered)
+  /// and unmutes.
+  private func sync(to position: Double?, playing: Bool) {
+    guard let player else { return }
+    if let position, position.isFinite {
+      player.seek(to: CMTime(seconds: position, preferredTimescale: 600),
+                  toleranceBefore: CMTime(seconds: 0.2, preferredTimescale: 600),
+                  toleranceAfter: CMTime(seconds: 0.2, preferredTimescale: 600))
+    }
+    player.isMuted = false
+    // Carry on in the floating window if the app's player was playing.
+    if playing { player.playImmediately(atRate: rate) } else { player.pause() }
+  }
+
   private func cleanup() {
+    // A start still in progress (superseded or failed) must not leave Dart waiting.
+    pendingStart?(false)
+    pendingStart = nil
     possibleObservation = nil
     player?.pause()
     player = nil
@@ -124,6 +157,11 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
   func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
     pendingStart?(true)
     pendingStart = nil
+    // Safety net: never stay silent if Dart's "sync" doesn't come.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self, weak player] in
+      guard let self, let player, player === self.player, player.isMuted else { return }
+      player.isMuted = false
+    }
     channel?.invokeMethod("pipChanged", arguments: true)
     // Like the native app (`AppCollapse`): the floating window replaces the
     // app, so go to the home screen — only when PiP was started from inside
@@ -144,7 +182,18 @@ final class PipBridge: NSObject, AVPictureInPictureControllerDelegate {
 
   func pictureInPictureController(_ controller: AVPictureInPictureController,
                                   restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
-    completionHandler(true)
+    // Dart's player has been paused since PiP started; let it buffer at this
+    // position (muted) while this one keeps playing, so the app doesn't show a
+    // stale frame for seconds after the hand-back.
+    var finished = false
+    let finish = {
+      guard !finished else { return }
+      finished = true
+      completionHandler(true)
+    }
+    let seconds = player?.currentTime().seconds ?? 0
+    channel?.invokeMethod("pipRestoring", arguments: ["position": seconds.isFinite ? seconds : 0]) { _ in finish() }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 7, execute: finish)
   }
 
   func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {

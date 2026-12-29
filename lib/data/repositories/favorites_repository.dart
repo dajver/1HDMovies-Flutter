@@ -27,23 +27,23 @@ class FavoritesRepository {
 
   /// Favorited TV shows with their stored episode lists (seasons flattened).
   List<FavoriteShow> shows() => [
-        for (final r in store.records.values)
-          if (r.data['type'] == 'TV Show' || r.key.contains('/series/'))
-            FavoriteShow(
-              link: r.key,
-              name: (r.data['name'] as String?) ?? '',
-              thumbnail: (r.data['thumbnail'] as String?) ?? '',
-              episodes: [
-                for (final s in (r.data['seasonsList'] as List?) ?? const [])
-                  for (final e in ((s as Map)['episodes'] as List?) ?? const [])
-                    Episode(
-                      number: ((e as Map)['episodeNumber'] as String?) ?? '',
-                      name: (e['episodeName'] as String?) ?? '',
-                      link: (e['link'] as String?) ?? '',
-                    ),
-              ],
-            ),
-      ];
+    for (final r in store.records.values)
+      if (r.data['type'] == 'TV Show' || r.key.contains('/series/'))
+        FavoriteShow(
+          link: r.key,
+          name: (r.data['name'] as String?) ?? '',
+          thumbnail: (r.data['thumbnail'] as String?) ?? '',
+          episodes: [
+            for (final s in (r.data['seasonsList'] as List?) ?? const [])
+              for (final e in ((s as Map)['episodes'] as List?) ?? const [])
+                Episode(
+                  number: ((e as Map)['episodeNumber'] as String?) ?? '',
+                  name: (e['episodeName'] as String?) ?? '',
+                  link: (e['link'] as String?) ?? '',
+                ),
+          ],
+        ),
+  ];
 
   Future<void> add(MovieDetails d) async {
     // Re-adding must stamp a fresh date so it beats an older deletion.
@@ -90,9 +90,9 @@ class FavoritesRepository {
 
   static bool _sameEpisodeLinks(Object? a, Object? b) {
     List<String> links(Object? seasons) => [
-          for (final s in (seasons as List?) ?? const [])
-            for (final e in ((s as Map)['episodes'] as List?) ?? const []) ((e as Map)['link'] as String?) ?? '',
-        ];
+      for (final s in (seasons as List?) ?? const [])
+        for (final e in ((s as Map)['episodes'] as List?) ?? const []) ((e as Map)['link'] as String?) ?? '',
+    ];
     final la = links(a), lb = links(b);
     if (la.length != lb.length) return false;
     for (var i = 0; i < la.length; i++) {
@@ -162,13 +162,15 @@ class FavoritesRepository {
       for (final e in jsonDecode(raw) as List) {
         final m = MovieItem.fromJson(Map<String, dynamic>.from(e as Map));
         if (store.contains(m.link)) continue;
-        store.put(SyncedRecord(m.link, now, {
-          'name': m.name,
-          'thumbnail': m.thumbnail,
-          'type': m.type == MediaType.movie ? 'Movie' : 'TV Show',
-          'quality': m.quality,
-          'release': m.info,
-        }));
+        store.put(
+          SyncedRecord(m.link, now, {
+            'name': m.name,
+            'thumbnail': m.thumbnail,
+            'type': m.type == MediaType.movie ? 'Movie' : 'TV Show',
+            'quality': m.quality,
+            'release': m.info,
+          }),
+        );
       }
     } catch (_) {}
     prefs.remove('favorites');

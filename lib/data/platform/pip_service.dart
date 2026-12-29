@@ -41,6 +41,12 @@ class PipService {
             final args = Map<String, dynamic>.from(call.arguments as Map);
             final seconds = (args['position'] as num?)?.toDouble() ?? 0;
             _handBacks.add(PipHandBack(Duration(milliseconds: (seconds * 1000).round()), args['playing'] == true));
+          case 'pipRestoring':
+            // The PiP window is about to animate back into the app: the native
+            // player keeps going until this returns (see [onRestoring]).
+            final args = Map<String, dynamic>.from(call.arguments as Map);
+            final seconds = (args['position'] as num?)?.toDouble() ?? 0;
+            await onRestoring?.call(Duration(milliseconds: (seconds * 1000).round()));
         }
       });
     }
@@ -70,6 +76,14 @@ class PipService {
 
   /// iOS / macOS: the native PiP player stopped — resume from here.
   Stream<PipHandBack> get handBacks => _handBacks.stream;
+
+  /// iOS / macOS: called with the native player's position when PiP is about
+  /// to hand back to the app (expand button, app reopened). The native player
+  /// keeps playing — and the PiP window stays — until the returned future
+  /// completes (native side gives up after a few seconds), so the in-app
+  /// player can buffer first instead of showing a stale frame. The final
+  /// position still arrives on [handBacks].
+  Future<void> Function(Duration position)? onRestoring;
 
   void _setInPip(bool v) {
     if (v == _inPip) return;
@@ -102,6 +116,14 @@ class PipService {
           'rate': source.rate,
         }) ??
         false;
+  }
+
+  /// iOS / macOS, right after PiP started: the in-app player kept playing while
+  /// the native one loaded (muted), so move the native one to where the in-app
+  /// one is now and let it be heard.
+  Future<void> syncStarted(Duration position, {required bool playing}) async {
+    if (!isHandOff) return;
+    await _channel.invokeMethod('sync', {'position': position.inMilliseconds / 1000, 'playing': playing});
   }
 
   /// Leaves PiP: restores the Windows window, or stops the iOS / macOS one.

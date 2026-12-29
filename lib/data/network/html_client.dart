@@ -25,12 +25,17 @@ class HtmlClient {
   }
 
   Future<String> _fetch(String url, String? referer, Duration timeout) async {
-    final res = await _client.get(Uri.parse(url), headers: {
-      'User-Agent': Config.userAgent,
-      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language': 'en-US,en;q=0.5',
-      'Referer': ?referer,
-    }).timeout(timeout);
+    final res = await _client
+        .get(
+          Uri.parse(url),
+          headers: {
+            'User-Agent': Config.userAgent,
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.5',
+            'Referer': ?referer,
+          },
+        )
+        .timeout(timeout);
     if (res.statusCode != 200) {
       throw http.ClientException('HTTP ${res.statusCode}', Uri.parse(url));
     }

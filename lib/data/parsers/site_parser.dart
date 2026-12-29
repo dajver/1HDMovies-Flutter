@@ -33,18 +33,20 @@ class SiteParser {
       if (href.isEmpty || name.isEmpty) continue;
       final link = SiteDomain.absolute(href);
       if (!seen.add(link)) continue;
-      featured.add(FeaturedItem(
-        name: name,
-        backdrop: cover.attributes['src'] ?? '',
-        link: link,
-        info: slide
-            .querySelectorAll('div.is-caption span.item')
-            .map((e) => e.text.trim())
-            .where((t) => t.isNotEmpty)
-            .take(3)
-            .join(' · '),
-        description: slide.querySelector('p.description')?.text.trim() ?? '',
-      ));
+      featured.add(
+        FeaturedItem(
+          name: name,
+          backdrop: cover.attributes['src'] ?? '',
+          link: link,
+          info: slide
+              .querySelectorAll('div.is-caption span.item')
+              .map((e) => e.text.trim())
+              .where((t) => t.isNotEmpty)
+              .take(3)
+              .join(' · '),
+          description: slide.querySelector('p.description')?.text.trim() ?? '',
+        ),
+      );
     }
 
     // Titled rows: "Latest Movies", "Latest TV Series", "Top Rated", …
@@ -64,10 +66,8 @@ class SiteParser {
     final doc = html_parser.parse(html);
     // The watch page has two `div.detail-elements` (player area first); use the
     // one holding the title.
-    final d = doc
-            .querySelectorAll('div.detail-elements')
-            .where((e) => e.querySelector('.heading-xl') != null)
-            .firstOrNull ??
+    final d =
+        doc.querySelectorAll('div.detail-elements').where((e) => e.querySelector('.heading-xl') != null).firstOrNull ??
         doc.querySelector('div.detail-elements');
     final items = d?.querySelector('div.others')?.querySelectorAll('div.item') ?? const <Element>[];
 
@@ -79,10 +79,10 @@ class SiteParser {
         item(label)?.querySelector('div.item-body')?.text.trim().replaceAll(RegExp(r'\s+'), ' ') ?? '';
 
     List<TagRef> tags(String label) => [
-          for (final a in item(label)?.querySelectorAll('div.item-body a') ?? const <Element>[])
-            if (a.text.trim().isNotEmpty && (a.attributes['href'] ?? '').isNotEmpty)
-              TagRef(a.text.trim(), SiteDomain.absolute(a.attributes['href']!)),
-        ];
+      for (final a in item(label)?.querySelectorAll('div.item-body a') ?? const <Element>[])
+        if (a.text.trim().isNotEmpty && (a.attributes['href'] ?? '').isNotEmpty)
+          TagRef(a.text.trim(), SiteDomain.absolute(a.attributes['href']!)),
+    ];
 
     return MovieDetails(
       name: d?.querySelector('.heading-xl')?.text.trim() ?? '',
@@ -106,19 +106,19 @@ class SiteParser {
 
   /// `(seasonId, "Season 1")` pairs from a TV show page.
   static List<(String, String)> seasonIds(String html) => [
-        for (final e in html_parser.parse(html).querySelectorAll('div.is-seasons a.ss-item'))
-          (e.attributes['data-id'] ?? '', e.text.trim().replaceAll(RegExp(r'\s+'), ' ')),
-      ];
+    for (final e in html_parser.parse(html).querySelectorAll('div.is-seasons a.ss-item'))
+      (e.attributes['data-id'] ?? '', e.text.trim().replaceAll(RegExp(r'\s+'), ' ')),
+  ];
 
   /// Episode list returned by `/ajax/ajax.php?episode=<seasonId>`.
   static List<Episode> episodes(String html) => [
-        for (final a in html_parser.parse(html).querySelectorAll('a.ep-item'))
-          Episode(
-            number: a.querySelector('span.number')?.text.trim() ?? '',
-            name: a.querySelector('span.name')?.text.trim() ?? '',
-            link: SiteDomain.absolute(a.attributes['href'] ?? ''),
-          ),
-      ];
+    for (final a in html_parser.parse(html).querySelectorAll('a.ep-item'))
+      Episode(
+        number: a.querySelector('span.number')?.text.trim() ?? '',
+        name: a.querySelector('span.name')?.text.trim() ?? '',
+        link: SiteDomain.absolute(a.attributes['href'] ?? ''),
+      ),
+  ];
 
   /// The `const pl_url = '…'` on a watch page (movie details or episode page).
   static String? serverListUrl(String html) => RegExp(r"const pl_url = '([^']+)'").firstMatch(html)?.group(1);
@@ -152,14 +152,16 @@ class SiteParser {
           .map((e) => e.text.trim())
           .where((t) => t.isNotEmpty)
           .toList();
-      result.add(MovieItem(
-        name: img?.attributes['alt'] ?? anchor?.attributes['title'] ?? anchor?.text.trim() ?? '',
-        thumbnail: img?.attributes['src'] ?? img?.attributes['data-src'] ?? '',
-        link: link,
-        type: link.contains('/movie/') ? MediaType.movie : MediaType.tvShow,
-        quality: card.querySelector('div.quality')?.text.trim() ?? '',
-        info: infos.length > 1 ? infos.last : '',
-      ));
+      result.add(
+        MovieItem(
+          name: img?.attributes['alt'] ?? anchor?.attributes['title'] ?? anchor?.text.trim() ?? '',
+          thumbnail: img?.attributes['src'] ?? img?.attributes['data-src'] ?? '',
+          link: link,
+          type: link.contains('/movie/') ? MediaType.movie : MediaType.tvShow,
+          quality: card.querySelector('div.quality')?.text.trim() ?? '',
+          info: infos.length > 1 ? infos.last : '',
+        ),
+      );
     }
     return result;
   }

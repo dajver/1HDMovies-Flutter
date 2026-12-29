@@ -19,7 +19,12 @@ class Ios {
   static const title = TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: 0.36, color: Colors.white);
   static const title2 = TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: -0.26, color: Colors.white);
   static const title3 = TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.45, color: Colors.white);
-  static const headline = TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.43, color: Colors.white);
+  static const headline = TextStyle(
+    fontSize: 17,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.43,
+    color: Colors.white,
+  );
   static const body = TextStyle(fontSize: 17, letterSpacing: -0.43, color: Colors.white);
   static const subheadline = TextStyle(fontSize: 15, letterSpacing: -0.23, color: Colors.white);
   static const caption = TextStyle(fontSize: 12, letterSpacing: 0, color: Colors.white);
@@ -30,6 +35,7 @@ class Ios {
 
   static double cardWidth(BuildContext c) => isRegular(c) ? 180 : 140;
   static double cardHeight(BuildContext c) => isRegular(c) ? 260 : 200;
+
   /// Poster grids (Favorites, Search, catalogues) use fixed-size cards so they
   /// don't stretch when the window resizes — the column count adapts instead.
   /// Wide: same size as dashboard cards. Narrow: fits 3 columns on a phone.
@@ -58,26 +64,33 @@ void showIosActions(BuildContext context, {String? title, required List<IosActio
   showCupertinoModalPopup<void>(
     context: context,
     builder: (ctx) {
-      Widget row(String label, VoidCallback onTap, {bool destructive = false, bool bold = false, bool autofocus = false}) =>
-          IosFocusable(
-            autofocus: autofocus,
-            onTap: () {
-              Navigator.pop(ctx);
-              onTap();
-            },
-            builder: (_, highlighted) => AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              height: 56,
-              alignment: Alignment.center,
-              color: highlighted ? Colors.white.withValues(alpha: 0.16) : Colors.transparent,
-              child: Text(label,
-                  style: TextStyle(
-                    fontSize: 20,
-                    color: destructive ? Ios.red : Colors.white,
-                    fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
-                  )),
+      Widget row(
+        String label,
+        VoidCallback onTap, {
+        bool destructive = false,
+        bool bold = false,
+        bool autofocus = false,
+      }) => IosFocusable(
+        autofocus: autofocus,
+        onTap: () {
+          Navigator.pop(ctx);
+          onTap();
+        },
+        builder: (_, highlighted) => AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          height: 56,
+          alignment: Alignment.center,
+          color: highlighted ? Colors.white.withValues(alpha: 0.16) : Colors.transparent,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 20,
+              color: destructive ? Ios.red : Colors.white,
+              fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
             ),
-          );
+          ),
+        ),
+      );
       final width = MediaQuery.sizeOf(ctx).width;
       return SafeArea(
         child: Center(
@@ -88,32 +101,45 @@ void showIosActions(BuildContext context, {String? title, required List<IosActio
               padding: const EdgeInsets.only(bottom: 8),
               child: Material(
                 type: MaterialType.transparency,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: ColoredBox(
-                      color: const Color(0xEE2C2C2E),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        if (title != null)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                            child: Text(title,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(fontSize: 13, color: Ios.gray, fontWeight: FontWeight.w600)),
-                          ),
-                        for (var i = 0; i < actions.length; i++) ...[
-                          if (i > 0 || title != null) Divider(height: 0.5, thickness: 0.5, color: Ios.grayA(0.4)),
-                          row(actions[i].label, actions[i].onTap, destructive: actions[i].destructive, autofocus: i == 0),
-                        ],
-                      ]),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: ColoredBox(
+                        color: const Color(0xEE2C2C2E),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (title != null)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                child: Text(
+                                  title,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 13, color: Ios.gray, fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            for (var i = 0; i < actions.length; i++) ...[
+                              if (i > 0 || title != null) Divider(height: 0.5, thickness: 0.5, color: Ios.grayA(0.4)),
+                              row(
+                                actions[i].label,
+                                actions[i].onTap,
+                                destructive: actions[i].destructive,
+                                autofocus: i == 0,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: ColoredBox(color: const Color(0xFF2C2C2E), child: row('Cancel', () {}, bold: true)),
-                  ),
-                ]),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: ColoredBox(color: const Color(0xFF2C2C2E), child: row('Cancel', () {}, bold: true)),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -125,11 +151,7 @@ void showIosActions(BuildContext context, {String? title, required List<IosActio
 
 /// SwiftUI `Menu` / `.menu` Picker: a dropdown anchored under [anchor] with a
 /// checkmark on the selected entry. Returns the picked value, or null.
-Future<T?> showIosPicker<T>(
-  BuildContext anchor, {
-  required List<(T, String)> options,
-  required T? selected,
-}) {
+Future<T?> showIosPicker<T>(BuildContext anchor, {required List<(T, String)> options, required T? selected}) {
   final box = anchor.findRenderObject()! as RenderBox;
   final overlay = Overlay.of(anchor).context.findRenderObject()! as RenderBox;
   final origin = box.localToGlobal(Offset(0, box.size.height + 4), ancestor: overlay);
@@ -144,10 +166,12 @@ Future<T?> showIosPicker<T>(
         PopupMenuItem<T>(
           value: value,
           height: 40,
-          child: Row(children: [
-            Expanded(child: Text(label, style: Ios.body)),
-            if (value == selected) const Icon(CupertinoIcons.checkmark, size: 16, color: Colors.white),
-          ]),
+          child: Row(
+            children: [
+              Expanded(child: Text(label, style: Ios.body)),
+              if (value == selected) const Icon(CupertinoIcons.checkmark, size: 16, color: Colors.white),
+            ],
+          ),
         ),
     ],
   );
@@ -203,7 +227,10 @@ PreferredSizeWidget iosNavBar(BuildContext context, {String title = '', List<Wid
     title: Text(title, style: Ios.headline, maxLines: 1, overflow: TextOverflow.ellipsis),
     actions: [
       if (actions.isNotEmpty)
-        Padding(padding: const EdgeInsets.only(right: 16), child: GlassPill(children: actions)),
+        Padding(
+          padding: const EdgeInsets.only(right: 16),
+          child: GlassPill(children: actions),
+        ),
     ],
   );
 }

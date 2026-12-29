@@ -43,16 +43,15 @@ class MediaKeysService {
     required double rate,
     required bool hasPrevious,
     required bool hasNext,
-  }) =>
-      _invoke('update', {
-        'title': title,
-        'position': position.inMilliseconds / 1000,
-        'duration': duration.inMilliseconds / 1000,
-        'playing': playing,
-        'rate': rate,
-        'hasPrevious': hasPrevious,
-        'hasNext': hasNext,
-      });
+  }) => _invoke('update', {
+    'title': title,
+    'position': position.inMilliseconds / 1000,
+    'duration': duration.inMilliseconds / 1000,
+    'playing': playing,
+    'rate': rate,
+    'hasPrevious': hasPrevious,
+    'hasNext': hasNext,
+  });
 
   /// Removes the commands and the Now Playing info (the player closed).
   Future<void> deactivate() => _invoke('deactivate');

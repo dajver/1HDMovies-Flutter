@@ -96,11 +96,7 @@ class _OneHdAppState extends ConsumerState<OneHdApp> {
         brightness: Brightness.dark,
         scaffoldBackgroundColor: Colors.black,
         canvasColor: Colors.black,
-        colorScheme: const ColorScheme.dark(
-          primary: Ios.red,
-          secondary: Ios.blue,
-          surface: Colors.black,
-        ),
+        colorScheme: const ColorScheme.dark(primary: Ios.red, secondary: Ios.blue, surface: Colors.black),
         splashFactory: NoSplash.splashFactory,
         highlightColor: Colors.white10,
         textSelectionTheme: const TextSelectionThemeData(cursorColor: Ios.blue),
@@ -109,9 +105,9 @@ class _OneHdAppState extends ConsumerState<OneHdApp> {
           decoration: BoxDecoration(color: Ios.glass, borderRadius: BorderRadius.circular(6)),
           textStyle: Ios.caption,
         ),
-        pageTransitionsTheme: PageTransitionsTheme(builders: {
-          for (final p in TargetPlatform.values) p: const CupertinoPageTransitionsBuilder(),
-        }),
+        pageTransitionsTheme: PageTransitionsTheme(
+          builders: {for (final p in TargetPlatform.values) p: const CupertinoPageTransitionsBuilder()},
+        ),
       ),
       home: const DashboardScreen(),
     );

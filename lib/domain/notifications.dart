@@ -6,14 +6,17 @@ class EpisodeSnapshot {
   final DateTime lastCheckedAt;
   const EpisodeSnapshot(this.showLink, this.knownEpisodeLinks, this.lastCheckedAt);
 
-  Map<String, Object> toJson() =>
-      {'link': showLink, 'known': knownEpisodeLinks, 'checked': lastCheckedAt.millisecondsSinceEpoch};
+  Map<String, Object> toJson() => {
+    'link': showLink,
+    'known': knownEpisodeLinks,
+    'checked': lastCheckedAt.millisecondsSinceEpoch,
+  };
 
   factory EpisodeSnapshot.fromJson(Map<String, dynamic> j) => EpisodeSnapshot(
-        j['link'] as String,
-        List<String>.from(j['known'] as List? ?? const []),
-        DateTime.fromMillisecondsSinceEpoch(j['checked'] as int? ?? 0),
-      );
+    j['link'] as String,
+    List<String>.from(j['known'] as List? ?? const []),
+    DateTime.fromMillisecondsSinceEpoch(j['checked'] as int? ?? 0),
+  );
 }
 
 /// One "new episodes" notification per favorited show (iOS `ShowNotification`).
@@ -41,35 +44,35 @@ class ShowNotification {
   });
 
   ShowNotification copyWith({bool? isRead}) => ShowNotification(
-        showLink: showLink,
-        showName: showName,
-        showThumbnail: showThumbnail,
-        newEpisodeCount: newEpisodeCount,
-        latestEpisodeNumber: latestEpisodeNumber,
-        latestEpisodeName: latestEpisodeName,
-        detectedAt: detectedAt,
-        isRead: isRead ?? this.isRead,
-      );
+    showLink: showLink,
+    showName: showName,
+    showThumbnail: showThumbnail,
+    newEpisodeCount: newEpisodeCount,
+    latestEpisodeNumber: latestEpisodeNumber,
+    latestEpisodeName: latestEpisodeName,
+    detectedAt: detectedAt,
+    isRead: isRead ?? this.isRead,
+  );
 
   Map<String, Object> toJson() => {
-        'link': showLink,
-        'name': showName,
-        'thumbnail': showThumbnail,
-        'count': newEpisodeCount,
-        'latestNumber': latestEpisodeNumber,
-        'latestName': latestEpisodeName,
-        'detected': detectedAt.millisecondsSinceEpoch,
-        'read': isRead,
-      };
+    'link': showLink,
+    'name': showName,
+    'thumbnail': showThumbnail,
+    'count': newEpisodeCount,
+    'latestNumber': latestEpisodeNumber,
+    'latestName': latestEpisodeName,
+    'detected': detectedAt.millisecondsSinceEpoch,
+    'read': isRead,
+  };
 
   factory ShowNotification.fromJson(Map<String, dynamic> j) => ShowNotification(
-        showLink: j['link'] as String,
-        showName: j['name'] as String? ?? '',
-        showThumbnail: j['thumbnail'] as String? ?? '',
-        newEpisodeCount: j['count'] as int? ?? 0,
-        latestEpisodeNumber: j['latestNumber'] as String? ?? '',
-        latestEpisodeName: j['latestName'] as String? ?? '',
-        detectedAt: DateTime.fromMillisecondsSinceEpoch(j['detected'] as int? ?? 0),
-        isRead: j['read'] as bool? ?? false,
-      );
+    showLink: j['link'] as String,
+    showName: j['name'] as String? ?? '',
+    showThumbnail: j['thumbnail'] as String? ?? '',
+    newEpisodeCount: j['count'] as int? ?? 0,
+    latestEpisodeNumber: j['latestNumber'] as String? ?? '',
+    latestEpisodeName: j['latestName'] as String? ?? '',
+    detectedAt: DateTime.fromMillisecondsSinceEpoch(j['detected'] as int? ?? 0),
+    isRead: j['read'] as bool? ?? false,
+  );
 }
